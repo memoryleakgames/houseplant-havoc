@@ -195,9 +195,9 @@
   }
   function updateBubbles(now) {
     var t = performance.now();
-    if (bubble && t - bubble.t0 > bubble.life) bubble = null;
+    if (bubble && t - bubble.t0 > bubble.typing + bubble.life) bubble = null;
     if (bubbleQuiet()) { if (bubble && (heldTool || can.held || drag || openSheet())) bubble = null; return; }
-    if (!bubble && bubbleQ.length) { var b = bubbleQ.shift(); if (plantById(b.id)) bubble = { id: b.id, text: b.text, t0: t, life: Math.min(6500, 2600 + b.text.length * 45) }; return; }
+    if (!bubble && bubbleQ.length) { var b = bubbleQ.shift(); if (plantById(b.id)) bubble = { id: b.id, text: b.text, t0: t, typing: 1100 + Math.min(700, b.text.length * 10), life: Math.min(14000, 5200 + b.text.length * 90) }; return; }
     if (!bubble && t > nextBubbleAt) {
       pickBubble(now);
       nextBubbleAt = t + (W.salty() ? 18000 + Math.random() * 15000 : 32000 + Math.random() * 28000);
@@ -207,8 +207,10 @@
     if (!bubble) return;
     var Pl = plantById(bubble.id); if (!Pl) { bubble = null; return; }
     var q = spotXY(Pl.spot), s = sizeAt(Pl.spot);
-    var age = (performance.now() - bubble.t0) / 1000, left = (bubble.life / 1000) - age;
-    var a = Math.max(0, Math.min(1, age / 0.18, left / 0.3));
+    // first a "typing…" bubble with three dots, like a messaging app, then the line itself
+    var all = (performance.now() - bubble.t0) / 1000, typing = all < bubble.typing / 1000;
+    var age = typing ? all : all - bubble.typing / 1000, left = typing ? 9 : (bubble.life / 1000) - age;
+    var a = typing ? Math.min(1, age / 0.18) : Math.max(0, Math.min(1, left / 0.3));
     var tv = document.documentElement.classList.contains("ml-tv"), big = tv || document.documentElement.classList.contains("ml-text-large");
     var fs = tv ? Math.max(L.H / 30, 16) : Math.max(12, Math.min(big ? 21 : 17, L.u * (big ? 0.15 : 0.12))), pad = fs * 0.55, maxW = Math.min(L.W * 0.62, fs * 17);
     var edge = tv ? L.W * 0.05 : 8;
@@ -217,6 +219,7 @@
     words.forEach(function (w) { var tr = cur ? cur + " " + w : w; if (ctx.measureText(tr).width > maxW - pad * 2 && cur) { lines.push(cur); cur = w; } else cur = tr; });
     if (cur) lines.push(cur);
     var bw = Math.max.apply(null, lines.map(function (l) { return ctx.measureText(l).width; })) + pad * 2, lh = fs * 1.25, bh = lines.length * lh + pad * 1.4;
+    if (typing) { lines = []; bw = fs * 3.4; bh = fs * 1.9; }
     var nChips = needsOf(Pl, clock()).length, top = (Pl._top || q.y - s) - (nChips ? Math.max(13, s * 0.12) * 2.3 : 0) - s * 0.06;
     var tipX = q.x, tipY = top, bx = Math.max(edge, Math.min(L.W - bw - edge, tipX - bw * 0.35)), by = Math.max(tv ? Math.max(56, L.H * 0.05) : 56, tipY - bh - fs * 0.7);
     // stay clear of the top-right buttons: slide left of them, or drop below them if there's no room
@@ -226,7 +229,7 @@
       if (by < hb && bx + bw > hl - 6) { if (hl - bw - 10 >= edge) bx = hl - bw - 10; else by = hb; }
     }
     if (by + bh > tipY - 4) tipY = by + bh + fs * 0.7;
-    var pop = a < 1 && age < 0.2 && !reduceMotion() ? 0.92 + a * 0.08 : 1;
+    var pop = age < 0.2 && !reduceMotion() ? 0.9 + Math.min(1, age / 0.2) * 0.1 : 1;
     ctx.save(); ctx.globalAlpha = a;
     ctx.translate(tipX, tipY); ctx.scale(pop, pop); ctx.translate(-tipX, -tipY);
     ctx.fillStyle = "#000"; ctx.fillRect(bx + 4, by + 4, bw, bh);
@@ -235,6 +238,11 @@
     ctx.fillStyle = "#FAF7F0"; ctx.fillRect(bx, by, bw, bh); ctx.lineWidth = 3; ctx.strokeRect(bx, by, bw, bh);
     ctx.fillStyle = "#1E2328"; ctx.textBaseline = "top"; ctx.textAlign = "left";
     lines.forEach(function (l, i) { ctx.fillText(l, bx + pad, by + pad * 0.7 + i * lh); });
+    if (typing) for (var d = 0; d < 3; d++) { // the dots take turns bobbing (or just pulse, with reduced motion)
+      var ph = all * 6 - d * 0.9, bob = reduceMotion() ? 0 : Math.max(0, Math.sin(ph)) * fs * 0.22;
+      ctx.globalAlpha = a * (0.45 + 0.55 * Math.max(0, Math.sin(ph)));
+      ctx.beginPath(); ctx.arc(bx + bw / 2 + (d - 1) * fs * 0.75, by + bh / 2 + fs * 0.05 - bob, fs * 0.2, 0, 7); ctx.fill();
+    }
     ctx.restore();
     bubble.box = { x: bx, y: by, w: bw, h: bh };
   }

@@ -228,6 +228,9 @@ or pushing). Not yet checked on a real phone. Not on the home page.
     counts as clicking it (`hitCan`, `hitTool`).
   - Big sideways screens (at least 960x560): the plant card opens beside its plant, flipping to the left near
     the right edge (`placePanel`, `#panel.near`). Phones and upright screens keep the corner or top card.
+- Dec 10, 2026: **Typing dots in speech bubbles** (owner: bubbles vanished before you could read them).
+  A bubble first shows three bobbing dots for 1.1-1.8 s, like a messaging app (they only pulse with reduced
+  motion), then the line, which now stays twice as long as before: 5.2 s plus 90 ms a character, up to 14 s.
 - Untested by hand: Today's sill on a phone, how hard days feel over a real week.
 
 ## Next / open
