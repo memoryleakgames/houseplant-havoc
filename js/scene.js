@@ -88,6 +88,9 @@
       L.can = { x: W * 0.16, y: L.floorY + H * 0.008 };
       if (S.look.painted) { wantArt("tall"); if (artImg.tall) paintedLayout(L, ART.tall, artImg.tall); }
     }
+    // short screens: the top-right buttons would cover the hanging pot, so it hangs left of the shelf instead
+    var hk = L.spots[8];
+    if (hk.y - u * 0.75 < 58 && hk.x > W - 260) hk.x = Math.max(u * 0.5 + 190, L.spots[6].x - u * 1.1);
     S.layout = L;
     S.dirty = true;
     return L;
@@ -118,6 +121,13 @@
     L.spots[6] = { x: W * 0.5 - u * 0.75, y: L.shelfY, s: 0.72, row: "shelf" };
     L.spots[7] = { x: W * 0.5 + u * 0.75, y: L.shelfY, s: 0.72, row: "shelf" };
     L.spots[8] = { x: L.win.x + L.win.w * (L.portrait ? 0.8 : 0.86), y: L.win.y + L.win.h * (L.portrait ? 0.4 : 0.42), s: 0.7, row: "hook" };
+    // the painting can crop the top of the window off screen: keep the hanging pot below the top buttons,
+    // above the shelf, and clear of the shelf's right-hand plant
+    var hk = L.spots[8], minY = 52 + u * 0.5;
+    if (hk.y < minY) {
+      hk.y = Math.min(minY, L.shelfY - u * 0.3);
+      hk.x = Math.min(W - u * 0.45, Math.max(hk.x, L.spots[7].x + u * 1.05));
+    }
   }
 
   // ---------- code-drawn background ----------

@@ -314,6 +314,12 @@
     if (!next) return null;
     if (now - W.gifts.last < Sim.giftWait(W)) return null;
     var spot = Sim.bestSpot(W, next);
+    // the sourdough can't hang: if the hook is the only free spot, a trailing plant moves up there to make room
+    if (spot == null && next === "starter" && W.unlocked.hook && !Sim.at(W, 8)) {
+      var up = W.plants.filter(function (p) { return !p.jar && !p.boxed && p.species !== "starter"; })
+        .sort(function (a, b) { return ({ pothos: 0, spider: 1, fern: 2 }[a.species] || 3) - ({ pothos: 0, spider: 1, fern: 2 }[b.species] || 3); })[0];
+      if (up) { spot = up.spot; up.spot = 8; }
+    }
     if (spot == null) return null;
     var P = Sim.addPlant(W, next, spot, { g: next === "starter" ? 0.8 : 1.2, m: 0.7, pot: 0 });
     W.gifts.last = now; W.gifts.count++;

@@ -208,14 +208,22 @@
     var q = spotXY(Pl.spot), s = sizeAt(Pl.spot);
     var age = (performance.now() - bubble.t0) / 1000, left = (bubble.life / 1000) - age;
     var a = Math.max(0, Math.min(1, age / 0.18, left / 0.3));
-    var fs = Math.max(12, Math.min(17, L.u * 0.12)), pad = fs * 0.55, maxW = Math.min(L.W * 0.62, fs * 17);
+    var tv = document.documentElement.classList.contains("ml-tv"), big = tv || document.documentElement.classList.contains("ml-text-large");
+    var fs = tv ? Math.max(L.H / 30, 16) : Math.max(12, Math.min(big ? 21 : 17, L.u * (big ? 0.15 : 0.12))), pad = fs * 0.55, maxW = Math.min(L.W * 0.62, fs * 17);
+    var edge = tv ? L.W * 0.05 : 8;
     ctx.font = "600 " + fs + "px Rubik, sans-serif";
     var words = bubble.text.split(" "), lines = [], cur = "";
     words.forEach(function (w) { var tr = cur ? cur + " " + w : w; if (ctx.measureText(tr).width > maxW - pad * 2 && cur) { lines.push(cur); cur = w; } else cur = tr; });
     if (cur) lines.push(cur);
     var bw = Math.max.apply(null, lines.map(function (l) { return ctx.measureText(l).width; })) + pad * 2, lh = fs * 1.25, bh = lines.length * lh + pad * 1.4;
     var nChips = needsOf(Pl, clock()).length, top = (Pl._top || q.y - s) - (nChips ? Math.max(13, s * 0.12) * 2.3 : 0) - s * 0.06;
-    var tipX = q.x, tipY = top, bx = Math.max(8, Math.min(L.W - bw - 8, tipX - bw * 0.35)), by = Math.max(56, tipY - bh - fs * 0.7);
+    var tipX = q.x, tipY = top, bx = Math.max(edge, Math.min(L.W - bw - edge, tipX - bw * 0.35)), by = Math.max(tv ? Math.max(56, L.H * 0.05) : 56, tipY - bh - fs * 0.7);
+    // stay clear of the top-right buttons: slide left of them, or drop below them if there's no room
+    var hud = [$("nextb"), $("menub")].filter(function (e) { return e && e.offsetParent; }).map(function (e) { return e.getBoundingClientRect(); });
+    if (hud.length) {
+      var hl = Math.min.apply(null, hud.map(function (r) { return r.left; })), hb = Math.max.apply(null, hud.map(function (r) { return r.bottom; })) + 8;
+      if (by < hb && bx + bw > hl - 6) { if (hl - bw - 10 >= edge) bx = hl - bw - 10; else by = hb; }
+    }
     if (by + bh > tipY - 4) tipY = by + bh + fs * 0.7;
     var pop = a < 1 && age < 0.2 && !reduceMotion() ? 0.92 + a * 0.08 : 1;
     ctx.save(); ctx.globalAlpha = a;

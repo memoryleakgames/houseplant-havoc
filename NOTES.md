@@ -205,6 +205,18 @@ or pushing). Not yet checked on a real phone. Not on the home page.
   with the cheat; without it, an occasional censorship gripe. With the cheat on, feuding neighbors sometimes
   argue in two bubbles (`W.ARGUE`). One bubble at a time; none while holding a tool or the can, dragging, moving,
   a toast or any sheet is up; tap a bubble to dismiss it. `updateBubbles`/`drawBubble` in `js/game.js`.
+- Dec 10, 2026: **QA pass before launch.** Checked: syntax, leftovers, American spelling, brands; a headless
+  logic check (`test/logic-check.js`: long absences, gifts, 240 daily puzzles all solvable, every dialogue line,
+  a simulated week); in the browser a fresh first run, reload, care card round trip and a damaged code, an old
+  save, 700x260 menus, phone, tablet, TV text, keyboard and a simulated controller. Fixed:
+  - The sourdough (the ninth kind) could never arrive when the hook was the only free spot, so "Have all nine
+    kinds" could stall. A trailing plant now moves up to the hook to make room. Goals says giving a plant away
+    makes room when the sill is full.
+  - The hanging hook sat off the top of the screen with the upright painted window, and behind the top-right
+    buttons on short sideways screens. It now stays on screen.
+  - Speech bubbles: TV and large text sizes, the TV safe margin, and clear of the top-right buttons.
+  - A party guest was "on FaceTime" (a brand); now "on a video call".
+  Not checked: a real phone, tablet, iPhone Safari, Xbox, a real controller.
 - Untested by hand: Today's sill on a phone, how hard days feel over a real week.
 
 ## Next / open

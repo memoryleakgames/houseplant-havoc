@@ -34,7 +34,7 @@
   };
   var LIKE_LINES = ["{name} feels calmer next to {other}.", "{name} and {other} are basically a podcast now.", "{name} likes the company. Mostly {other}'s."];
 
-  var GUESTS = ["your coworker", "your college roommate", "your landlord", "your mom (on FaceTime)", "a guy named Trevor nobody invited", "the neighbor from 4B"];
+  var GUESTS = ["your coworker", "your college roommate", "your landlord", "your mom (on a video call)", "a guy named Trevor nobody invited", "the neighbor from 4B"];
   var TITLES = [
     "Your fig has a therapist now",
     "The plants hosted. You attended.",

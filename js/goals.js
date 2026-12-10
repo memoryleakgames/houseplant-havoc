@@ -126,7 +126,7 @@
     var unseen = Sim.GIFT_ORDER.filter(function (sp) { return W.seen.indexOf(sp) < 0; });
     if (W.flags.intro && unseen.length) {
       var gh = Math.max(0, (W.gifts.last + Sim.giftWait(W) - now) / HOUR);
-      out.push({ hours: gh, text: !Sim.freeSpots(W).length ? "Someone wants to give you a plant, once there's a free spot." : gh < 0.75 ? "Someone's bringing you a plant next time you drop by." : "Someone's thinking of giving you a plant, " + G.when(gh, now) + " (it turns up when you next drop by)." });
+      out.push({ hours: gh, text: !Sim.freeSpots(W).length ? "Someone wants to give you a plant, once there's a free spot. (Giving a plant away makes room.)" : gh < 0.75 ? "Someone's bringing you a plant next time you drop by." : "Someone's thinking of giving you a plant, " + G.when(gh, now) + " (it turns up when you next drop by)." });
     }
     // next thirsty plant (a heads-up, not a deadline)
     var nt = plants.filter(function (p) { return p.species !== "snake" && p.species !== "succulent"; })
