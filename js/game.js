@@ -161,6 +161,75 @@
     ctx.restore();
   }
 
+
+  // ---------- speech bubbles: now and then a plant says something out loud ----------
+  // One bubble at a time, short lines only, never while you're holding a tool or reading a sheet. Swears show as
+  // grawlix unless salty plants is on, which also makes them chattier and lets feuding neighbors argue.
+  var bubble = null, bubbleQ = [], nextBubbleAt = performance.now() + 9000;
+  function bubbleQuiet() { return !started || !world || !world.flags.intro || can.held || heldTool || drag || moveMode || openSheet() || !$("toast").hidden; }
+  function shortOnes(arr, Pl) { return (arr || []).map(function (x) { return W.fill(x, Pl); }).filter(function (x) { return x.replace(/\[|\]/g, "").length <= 72; }); }
+  function sayBubble(Pl, text) { bubbleQ.push({ id: Pl.id, text: W.salt(text) }); }
+  function pickBubble(now) {
+    var ps = world.plants.filter(function (p) { return !p.jar && !p.boxed; });
+    if (!ps.length) return;
+    var salty = W.salty();
+    // feuding neighbors argue (salty only, sometimes)
+    if (salty && Math.random() < 0.4) {
+      var pairs = [];
+      ps.forEach(function (Pl) { Week.social(world, Pl, L).hates.forEach(function (o) { pairs.push([Pl, o]); }); });
+      if (pairs.length) {
+        var pr = pairs[Math.floor(Math.random() * pairs.length)], ln = W.pick(W.ARGUE);
+        sayBubble(pr[0], ln[0].replace(/\{b\}/g, pr[1].name)); sayBubble(pr[1], ln[1].replace(/\{b\}/g, pr[0].name));
+        return;
+      }
+    }
+    // otherwise someone with a reason to talk, or anyone
+    var withNeed = ps.filter(function (Pl) { var st = Sim.stateOf(Pl, now); return st === "dry" || st === "wet" || (Pl.species !== "starter" && !P.lightOK(Pl.species, S.SPOT_LIGHT[Pl.spot])); });
+    var Pl = withNeed.length && Math.random() < 0.6 ? withNeed[Math.floor(Math.random() * withNeed.length)] : ps[Math.floor(Math.random() * ps.length)];
+    var st = Sim.stateOf(Pl, now), LN = W.LINES[Pl.species], key = st && LN[st] ? st : (Pl.species !== "starter" && !P.lightOK(Pl.species, S.SPOT_LIGHT[Pl.spot]) && LN.light ? "light" : "happy");
+    var pool = shortOnes(LN[key], Pl);
+    if (key === "happy" && !salty && W.CENSORED[Pl.species] && Math.random() < 0.2) pool = shortOnes(W.CENSORED[Pl.species], Pl);
+    if (!pool.length) pool = shortOnes(LN.happy, Pl);
+    if (pool.length) sayBubble(Pl, W.pick(pool));
+  }
+  function updateBubbles(now) {
+    var t = performance.now();
+    if (bubble && t - bubble.t0 > bubble.life) bubble = null;
+    if (bubbleQuiet()) { if (bubble && (heldTool || can.held || drag || openSheet())) bubble = null; return; }
+    if (!bubble && bubbleQ.length) { var b = bubbleQ.shift(); if (plantById(b.id)) bubble = { id: b.id, text: b.text, t0: t, life: Math.min(6500, 2600 + b.text.length * 45) }; return; }
+    if (!bubble && t > nextBubbleAt) {
+      pickBubble(now);
+      nextBubbleAt = t + (W.salty() ? 18000 + Math.random() * 15000 : 32000 + Math.random() * 28000);
+    }
+  }
+  function drawBubble(t) {
+    if (!bubble) return;
+    var Pl = plantById(bubble.id); if (!Pl) { bubble = null; return; }
+    var q = spotXY(Pl.spot), s = sizeAt(Pl.spot);
+    var age = (performance.now() - bubble.t0) / 1000, left = (bubble.life / 1000) - age;
+    var a = Math.max(0, Math.min(1, age / 0.18, left / 0.3));
+    var fs = Math.max(12, Math.min(17, L.u * 0.12)), pad = fs * 0.55, maxW = Math.min(L.W * 0.62, fs * 17);
+    ctx.font = "600 " + fs + "px Rubik, sans-serif";
+    var words = bubble.text.split(" "), lines = [], cur = "";
+    words.forEach(function (w) { var tr = cur ? cur + " " + w : w; if (ctx.measureText(tr).width > maxW - pad * 2 && cur) { lines.push(cur); cur = w; } else cur = tr; });
+    if (cur) lines.push(cur);
+    var bw = Math.max.apply(null, lines.map(function (l) { return ctx.measureText(l).width; })) + pad * 2, lh = fs * 1.25, bh = lines.length * lh + pad * 1.4;
+    var nChips = needsOf(Pl, clock()).length, top = (Pl._top || q.y - s) - (nChips ? Math.max(13, s * 0.12) * 2.3 : 0) - s * 0.06;
+    var tipX = q.x, tipY = top, bx = Math.max(8, Math.min(L.W - bw - 8, tipX - bw * 0.35)), by = Math.max(56, tipY - bh - fs * 0.7);
+    if (by + bh > tipY - 4) tipY = by + bh + fs * 0.7;
+    var pop = a < 1 && age < 0.2 && !reduceMotion() ? 0.92 + a * 0.08 : 1;
+    ctx.save(); ctx.globalAlpha = a;
+    ctx.translate(tipX, tipY); ctx.scale(pop, pop); ctx.translate(-tipX, -tipY);
+    ctx.fillStyle = "#000"; ctx.fillRect(bx + 4, by + 4, bw, bh);
+    ctx.beginPath(); ctx.moveTo(Math.max(bx + 10, Math.min(bx + bw - 24, tipX - fs * 0.5)), by + bh - 1); ctx.lineTo(tipX, tipY); ctx.lineTo(Math.max(bx + 24, Math.min(bx + bw - 10, tipX + fs * 0.5)), by + bh - 1); ctx.closePath();
+    ctx.fillStyle = "#FAF7F0"; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = "#000"; ctx.stroke();
+    ctx.fillStyle = "#FAF7F0"; ctx.fillRect(bx, by, bw, bh); ctx.lineWidth = 3; ctx.strokeRect(bx, by, bw, bh);
+    ctx.fillStyle = "#1E2328"; ctx.textBaseline = "top"; ctx.textAlign = "left";
+    lines.forEach(function (l, i) { ctx.fillText(l, bx + pad, by + pad * 0.7 + i * lh); });
+    ctx.restore();
+    bubble.box = { x: bx, y: by, w: bw, h: bh };
+  }
+
   // ---------- needs, shown on the sill ----------
   // A little row of chips above a plant says what it needs, using the same picture as the tool for the job:
   // a drop (the can), pruners, a trowel. Plus a sun for wrong light, a turn arrow for a lean, a crossed-out drop
@@ -410,6 +479,7 @@
     }
 
     drawTools(t);
+    drawBubble(t);
 
     // night: the room dims a little; the print stays readable
     if (phase === "night") { R.rect(ctx, 0, 0, L.W, L.H); R.ink(ctx, INK.blue, 0.12); }
@@ -474,6 +544,7 @@
     pollCodePad();
     syncMenuRoot();
     if (world && started) pollInput();
+    if (world && started) updateBubbles(clock());
     if (world && started) {
       var dt = lastTick ? (now - lastTick) / HOUR : 0;
       lastTick = now;
@@ -823,6 +894,7 @@
       if (ms != null) { moveMode.target = ms; finishMove(); } else cancelMove();
       return;
     }
+    if (bubble && bubble.box && p.x >= bubble.box.x && p.x <= bubble.box.x + bubble.box.w && p.y >= bubble.box.y && p.y <= bubble.box.y + bubble.box.h) { bubble = null; bubbleQ.length = 0; return; }
     var tk = !can.pouring && hitTool(p.x, p.y);
     if (tk) { drag = { kind: "tooltap", k: tk }; return; }
     if (hitCan(p.x, p.y) && !can.pouring) { drag = { kind: "cantap", sx: p.x, sy: p.y }; return; }
@@ -2134,7 +2206,7 @@
     get world() { return world; },
     get can() { return can; }, get drag() { return drag; }, get started() { return started; },
     get selected() { return selected; }, get moveMode() { return moveMode; }, get run() { return run; }, get mode() { return mode; },
-    nextDay: function () { nextDay(); }, startWeek: function () { startWeek(); }, today: function () { return todayPuzzle(clock()); }, move: function (Pl, spot) { doMove(Pl, spot); }, tool: function () { return heldTool; }, sel: function () { return selected; }, checkSolved: function () { checkSolved(clock()); },
+    nextDay: function () { nextDay(); }, startWeek: function () { startWeek(); }, today: function () { return todayPuzzle(clock()); }, move: function (Pl, spot) { doMove(Pl, spot); }, tool: function () { return heldTool; }, bubble: function () { nextBubbleAt = 0; return bubble; }, sel: function () { return selected; }, checkSolved: function () { checkSolved(clock()); },
     away: function (hours) { if (world) { world.lastSeen -= hours * HOUR; world.plants.forEach(function (p) { if (p.jar) { p.jarStart -= hours * HOUR; p.rootAt -= hours * HOUR; } if (p.nextCut) p.nextCut -= hours * HOUR; }); world.gifts.last -= hours * HOUR; world.created -= hours * HOUR; resume(); } },
     save: save,
     step: function (n, ms) { var ts = performance.now(); for (var i = 0; i < (n || 1); i++) { ts += (ms || 16); update(ts); } }

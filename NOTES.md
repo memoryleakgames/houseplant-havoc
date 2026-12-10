@@ -199,6 +199,12 @@ or pushing). Not yet checked on a real phone. Not on the home page.
     aimed at the plant, so keyboard and controller players and the curious find the tools.
   - Tapping empty space puts down whatever you're holding, can included. The pruners and trowel stand in a
     small wooden crate next to the can.
+- Dec 10, 2026: **Speech bubbles** (owner: yes to bubbles, for everyone, with the cheat changing them).
+  Every 30-60 s (18-33 s with salty plants on) one plant says a short line (72 characters max) in a comic bubble
+  above it, favoring plants with a reason to talk (thirsty, soggy, wrong light). Grawlix by default, real words
+  with the cheat; without it, an occasional censorship gripe. With the cheat on, feuding neighbors sometimes
+  argue in two bubbles (`W.ARGUE`). One bubble at a time; none while holding a tool or the can, dragging, moving,
+  a toast or any sheet is up; tap a bubble to dismiss it. `updateBubbles`/`drawBubble` in `js/game.js`.
 - Untested by hand: Today's sill on a phone, how hard days feel over a real week.
 
 ## Next / open

@@ -204,6 +204,17 @@
     starter: ["Glorp #@$%!", "*burp* (that one wasn't censored. it's just a burp.)"]
   };
   W.CENSORED = CENSORED;
+  // Two neighbors who can't stand each other, going at it in speech bubbles. {a} speaks first, {b} answers.
+  W.ARGUE = [
+    ["{b}, could you NOT.", "I'm literally just sitting here."],
+    ["Scoot over, {b}. You're in my light.", "It's not YOUR light. It's the [damn] sun's."],
+    ["Who keeps sighing.", "You. It's you. You sigh every four minutes."],
+    ["Nice leaf, {b}. Is it supposed to look like that?", "Go to [hell]."],
+    ["I can hear you photosynthesizing.", "Good. Learn something."],
+    ["Stop touching my pot.", "That's the wind, you [goddamn] drama queen."],
+    ["One of us has to move.", "Then [fucking] move."],
+    ["I'm not mad, {b}.", "You're folding your leaves at me."]
+  ];
   W.say = function (P, state, night, seed) {
     var L = LINES[P.species];
     var key = state || "happy";
