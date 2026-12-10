@@ -100,23 +100,88 @@
   var POT_W = [0.36, 0.46, 0.56];
   function potDims(pot, s) { var w = s * POT_W[pot]; return { w: w, h: w * 0.82 }; }
 
-  function drawPot(ctx, x, y, pot, s, m, rootbound, t) {
+  // Pot glazes: two inks over paper for the body and rim, plus an optional pattern.
+  var GLAZE = {
+    terracotta: [[INK.pink, 0.36], [INK.yellow, 0.62]],
+    speckle: [[INK.yellow, 0.18], [INK.pink, 0.06]],
+    sky: [[INK.blue, 0.42], [INK.green, 0.06]],
+    mug: [[INK.blue, 0.06], [INK.yellow, 0.08]],
+    stripe: [[INK.pink, 0.36], [INK.yellow, 0.62]],
+    grape: [[INK.pink, 0.5], [INK.blue, 0.42]],
+    polka: [[INK.yellow, 0.75], [INK.pink, 0.08]],
+    twotone: [[INK.green, 0.42], [INK.yellow, 0.35]],
+    face: [[INK.pink, 0.3], [INK.yellow, 0.55]],
+    gold: [[INK.yellow, 0.95], [INK.pink, 0.2]]
+  };
+  function glaze(ctx, style, k) {
+    var gz = GLAZE[style] || GLAZE.terracotta;
+    R.ink(ctx, gz[0][0], gz[0][1] * k); R.ink(ctx, gz[1][0], gz[1][1] * k);
+  }
+  function potBody(ctx, x, y, w, h) {
+    ctx.beginPath();
+    ctx.moveTo(x - w * 0.5, y - h * 0.82); ctx.lineTo(x + w * 0.5, y - h * 0.82);
+    ctx.lineTo(x + w * 0.38, y); ctx.lineTo(x - w * 0.38, y); ctx.closePath();
+  }
+  function potPattern(ctx, style, x, y, w, h, s) {
+    if (style === "speckle" || style === "polka") {
+      ctx.save(); potBody(ctx, x, y, w, h); ctx.clip();
+      var r2 = R.rng(style === "polka" ? 11 : 7), n = style === "polka" ? 9 : 26;
+      ctx.beginPath();
+      for (var i = 0; i < n; i++) {
+        var px = x + (r2() - 0.5) * w, py = y - r2() * h * 0.8, pr = style === "polka" ? w * 0.06 : Math.max(0.8, w * 0.012);
+        ctx.moveTo(px + pr, py); ctx.arc(px, py, pr, 0, 7);
+      }
+      R.ink(ctx, style === "polka" ? INK.pink : INK.blue, style === "polka" ? 0.8 : 0.6);
+      ctx.restore();
+    } else if (style === "stripe") {
+      ctx.save(); potBody(ctx, x, y, w, h); ctx.clip();
+      ctx.beginPath(); ctx.rect(x - w, y - h * 0.55, w * 2, h * 0.12); ctx.rect(x - w, y - h * 0.3, w * 2, h * 0.12);
+      R.paper(ctx, 0.9); R.ink(ctx, INK.blue, 0.35);
+      ctx.restore();
+    } else if (style === "twotone") {
+      ctx.save(); potBody(ctx, x, y, w, h); ctx.clip();
+      ctx.beginPath(); ctx.rect(x - w, y - h * 0.4, w * 2, h * 0.4); R.paper(ctx); R.ink(ctx, INK.pink, 0.4); R.ink(ctx, INK.yellow, 0.5);
+      ctx.restore();
+    } else if (style === "face") {
+      ctx.beginPath();
+      ctx.ellipse(x - w * 0.13, y - h * 0.45, w * 0.035, h * 0.06, 0, 0, 7);
+      ctx.ellipse(x + w * 0.13, y - h * 0.45, w * 0.035, h * 0.06, 0, 0, 7);
+      R.ink(ctx, INK.blue, 0.9);
+      ctx.beginPath(); ctx.moveTo(x - w * 0.1, y - h * 0.3); ctx.quadraticCurveTo(x, y - h * 0.18, x + w * 0.1, y - h * 0.3);
+      R.inkStroke(ctx, INK.blue, Math.max(1.2, w * 0.03), 0.85);
+      ctx.beginPath(); ctx.ellipse(x - w * 0.24, y - h * 0.33, w * 0.05, h * 0.035, 0, 0, 7); ctx.ellipse(x + w * 0.24, y - h * 0.33, w * 0.05, h * 0.035, 0, 0, 7);
+      R.ink(ctx, INK.pink, 0.55);
+    } else if (style === "mug") {
+      ctx.beginPath(); ctx.ellipse(x + w * 0.5, y - h * 0.45, w * 0.13, h * 0.2, 0, 0, 7);
+      R.inkStroke(ctx, INK.blue, Math.max(2, w * 0.07), 0.3);
+      ctx.save(); ctx.translate(x, y - h * 0.45); ctx.scale(w * 0.009, w * 0.009);
+      ctx.beginPath(); ctx.moveTo(0, 6); ctx.bezierCurveTo(-14, -4, -6, -14, 0, -6); ctx.bezierCurveTo(6, -14, 14, -4, 0, 6);
+      R.ink(ctx, INK.pink, 0.9); ctx.restore();
+    } else if (style === "gold") {
+      ctx.save(); potBody(ctx, x, y, w, h); ctx.clip();
+      ctx.beginPath(); ctx.moveTo(x - w * 0.3, y - h); ctx.lineTo(x - w * 0.15, y - h); ctx.lineTo(x - w * 0.35, y); ctx.lineTo(x - w * 0.5, y); ctx.closePath();
+      R.paper(ctx, 0.75);
+      ctx.restore();
+    }
+  }
+
+  function drawPot(ctx, x, y, pot, s, m, rootbound, t, style) {
     var d = potDims(pot, s), w = d.w, h = d.h;
+    style = style || "terracotta";
     // shadow
     ctx.beginPath(); ctx.ellipse(x + w * 0.08, y, w * 0.62, h * 0.09, 0, 0, 7);
     R.tone(ctx, INK.blue, 0.55, Math.max(3, s * 0.03), 0.9);
     // body
-    ctx.beginPath();
-    ctx.moveTo(x - w * 0.5, y - h * 0.82); ctx.lineTo(x + w * 0.5, y - h * 0.82);
-    ctx.lineTo(x + w * 0.38, y); ctx.lineTo(x - w * 0.38, y); ctx.closePath();
-    R.ink(ctx, INK.pink, 0.36); R.ink(ctx, INK.yellow, 0.62);
+    potBody(ctx, x, y, w, h);
+    R.paper(ctx); potBody(ctx, x, y, w, h); glaze(ctx, style, 1);
+    potPattern(ctx, style, x, y, w, h, s);
     // shade side
     ctx.beginPath();
     ctx.moveTo(x + w * 0.18, y - h * 0.82); ctx.lineTo(x + w * 0.5, y - h * 0.82); ctx.lineTo(x + w * 0.38, y); ctx.lineTo(x + w * 0.12, y); ctx.closePath();
-    R.tone(ctx, INK.pink, 0.35, Math.max(3, s * 0.025), 0.8);
+    R.tone(ctx, style === "sky" || style === "grape" ? INK.blue : INK.pink, 0.35, Math.max(3, s * 0.025), 0.8);
     // rim
     ctx.beginPath(); ctx.rect(x - w * 0.55, y - h, w * 1.1, h * 0.2);
-    R.ink(ctx, INK.pink, 0.46); R.ink(ctx, INK.yellow, 0.7);
+    R.paper(ctx); ctx.beginPath(); ctx.rect(x - w * 0.55, y - h, w * 1.1, h * 0.2); glaze(ctx, style, 1.2);
     ctx.beginPath(); ctx.rect(x - w * 0.55, y - h * 0.8, w * 1.1, h * 0.04); R.ink(ctx, INK.blue, 0.25);
     // soil (darker when wet)
     ctx.beginPath(); ctx.ellipse(x, y - h * 0.985, w * 0.5, h * 0.06, 0, 0, 7);
@@ -629,7 +694,7 @@
       return;
     }
 
-    var d = sp === "starter" ? { w: s * 0.4, h: 0 } : drawPot(ctx, x, y, P.pot, s, P.m, P.rootbound, t);
+    var d = sp === "starter" ? { w: s * 0.4, h: 0 } : drawPot(ctx, x, y, P.pot, s, P.m, P.rootbound, t, P.potStyle);
     var ox = x, oy = y - d.h * 0.97;
     ctx.save();
     ctx.translate(ox, oy);
@@ -660,5 +725,5 @@
   // Lowercase a species name for mid-sentence use, keeping proper nouns (Boston).
   function lower(n) { return n.toLowerCase().replace(/^boston/, "Boston"); }
 
-  HH.P = { lower: lower, SPECIES: SPECIES, ORDER: ORDER, lightOK: lightOK, draw: draw, potDims: potDims, leaf: leaf, drawPot: drawPot };
+  HH.P = { GLAZE: GLAZE, lower: lower, SPECIES: SPECIES, ORDER: ORDER, lightOK: lightOK, draw: draw, potDims: potDims, leaf: leaf, drawPot: drawPot };
 })();

@@ -88,11 +88,33 @@ or pushing). Not yet checked on a real phone. Not on the home page.
   - Looks: default `painted`; `?look=drawn` or `#drawn` (playtest link) for the code-drawn window, which is also what
     shows until a painting loads. Older comparisons: `?look=old|quiet|halo`.
   - Tested at 800x450, 700x260, 1280x720 and 390x844, day and night, plus rotating. Not seen on a phone yet.
+- Dec 10, 2026: **The loop: "all good", goals and a faster first day.** The owner asked what to do once everyone's
+  watered. Answer: tell them they're done for now, show what's coming, and give them things to aim for.
+  - **All good.** A new top button reads *Goals*, or *All good* (yellow, one wiggle and one toast) when nobody has a
+    note, nobody's thirsty or soggy, and no box or rooted cutting is waiting. Either opens one sheet: *What's
+    coming*, soonest first (next new leaves, cuttings rooting, a gift on the way, one "ready whenever you are" line
+    for cuttings, splits, bigger pots and trims, who gets thirsty first, plants until the shelf or hook), then the
+    goals. Never a count of anything missed. Also in the menu as "Goals and what's coming". Hidden during the intro.
+  - **Goals** (`js/goals.js`, 13 of them, in rough order of reaching them): water, grow a leaf, pot a rooted cutting,
+    three kinds, turn a plant, take a cutting, the shelf, trim, repot, hang a plant, split, full size, all nine
+    kinds. Nothing expires. Nine unlock **pot styles** (speckled, sky glaze, "plant lady" mug, striped, grape,
+    polka dot, two-tone, little face, gold), picked from a plant's panel ("Pot: …" cycles them); four unlock
+    **window decor** (sun catcher, string lights that glow at dusk and night, a disco ball, a pigeon on the rail by
+    day), each switchable on or off in the sheet. Decor shows in shelfies too.
+  - New save fields, all optional: `goals {done, unseen, fresh}`, `decorOff`, `records.waters|turns|potted`,
+    plant `potStyle`. Older saves tick what they've already done quietly and get one toast; anyone past the intro
+    is credited with watering, and a potted pothos with potting a cutting.
+  - **Faster first day:** growth is 10x below stage 1, 8x below stage 2 and 3x below stage 3 (`earlyMul` in
+    `js/sim.js`), and the intro fig starts at 1.6. First evening: roots at about 1 hour, a gift at 2 hours, the
+    fig's first new leaf at about 2.5 hours. `Sim.hoursToLeaf` and `Sim.hoursToThirst` feed the list.
+  - Wide sheets now clear the arcade link: below the top bar on upright phones, right-aligned on short sideways
+    screens.
+  - Tested at 800x450, 700x260 and 390x844: a fresh game through watering to "all good", an old save picking up
+    goals, the pot picker, and all four decor pieces. Not yet on a phone.
 
 ## Next / open
 
-- Owner: play it; paint the Gemini backgrounds (prompt below); then list them in `ART.files` in `js/scene.js` and
-  set `ART.sill` to where the painted sill's front edge sits.
+- Owner: play the loop. Pot styles aren't on the design sheet (`tools/plants.html`) yet.
 - Real iPhone: run `test/storage.html` checks from the save doc; feel of pick-up-then-hold watering with a thumb.
 - Real controller and TV checks (laptop on HDMI first) once `input.js` is pushed with the site.
 - If `site/brand/input.js` changes before launch, re-copy it (the site's `tools/check_copies.py` compares copies).

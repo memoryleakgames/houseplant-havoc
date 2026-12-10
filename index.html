@@ -26,6 +26,7 @@
 <canvas id="c" aria-label="Your windowsill. Tap a plant to see how it's doing. Tap the watering can to pick it up, tap a plant to aim, then hold the pour button to water it. Drag a plant to move it. With a keyboard or controller, use the arrows to choose and Enter or the bottom button to pick up, open or pour."></canvas>
 
 <div id="hud" hidden>
+  <button id="nextb" type="button" class="btn small">Goals</button>
   <button id="menub" type="button" class="btn small">Menu</button>
 </div>
 
@@ -78,6 +79,7 @@
     <button id="msettings" type="button" class="btn">Settings</button>
     <button id="mcard" type="button" class="btn">Care card (move to another device)</button>
     <button id="mshare" type="button" class="btn">Plant shelfie</button>
+    <button id="mgoals" type="button" class="btn">Goals and what's coming</button>
     <button id="mjournal" type="button" class="btn">Plant journal</button>
     <button id="mquit" type="button" class="btn">Quit to title</button>
     <button id="mreset" type="button" class="btn danger">Start over</button>
@@ -117,6 +119,17 @@
   <div class="acts"><button id="cload" type="button" class="btn go" hidden>Bring these plants here</button></div>
 </section>
 
+<!-- Goals and what's coming -->
+<section id="goals" class="sheet wide" hidden aria-label="Goals and what's coming">
+  <div class="phead"><h2 id="gtitle">What's coming</h2><button id="gclose" type="button" class="x" aria-label="Close" data-ml-back>×</button></div>
+  <ul id="gcoming" class="coming"></ul>
+  <h3 id="ghead">Goals</h3>
+  <p class="fine">Things to aim for, whenever. Each one unlocks something for your windowsill. Change a plant's pot from its panel.</p>
+  <ul id="glist" class="goals"></ul>
+  <div id="gdecorbox" hidden><h3>Window decor</h3><div id="gdecor" class="acts"></div></div>
+  <div class="acts"><button id="gok" type="button" class="btn go" data-ml-default>Back to the plants</button></div>
+</section>
+
 <!-- Journal -->
 <section id="journal" class="sheet wide" hidden aria-label="Plant journal">
   <div class="phead"><h2>Plant journal</h2><button id="jclose" type="button" class="x" aria-label="Close" data-ml-back>×</button></div>
@@ -145,6 +158,7 @@
 <script src="js/scene.js"></script>
 <script src="js/plants.js"></script>
 <script src="js/sim.js"></script>
+<script src="js/goals.js"></script>
 <script src="js/words.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/game.js"></script>

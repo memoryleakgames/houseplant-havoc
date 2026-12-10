@@ -1,7 +1,7 @@
 /* Houseplant Havoc: the windowsill, input, panels and saving. */
 (function () {
   var HH = window.HH, R = HH.R, INK = R.INK, S = HH.S, P = HH.P, Sim = HH.Sim, W = HH.W, Snd = HH.Snd;
-  var SP = P.SPECIES, HOUR = Sim.HOUR;
+  var SP = P.SPECIES, HOUR = Sim.HOUR, Goals = HH.G;
   var BUILD = "2026-12-09";
 
   var $ = function (id) { return document.getElementById(id); };
@@ -21,10 +21,12 @@
   var fx = [];             // short-lived effects
   var lastFrame = 0, lastSave = 0, lastTick = 0, lastDt = 0.016;
   var night = false, phase = "day";
+  var lastHud = 0;
 
   // ---------- saving ----------
   function save() {
     if (!world) return;
+    checkGoals();
     world.lastSeen = Date.now();
     store.write(world);
     lastSave = performance.now();
@@ -201,6 +203,7 @@
     if (world.unlocked.shelf) S.drawShelf(ctx, L);
     var sway8 = Math.sin(t * 0.6) * L.u * 0.02;
     if (world.unlocked.hook) S.drawHook(ctx, L, sway8);
+    drawDecor(t);
 
     // empty-spot hints while dragging a plant
     if (drag && drag.kind === "plant" && drag.moved) {
@@ -332,6 +335,7 @@
         }
       }
       if (performance.now() - lastSave > 30000) save();
+      if (performance.now() - lastHud > 700) { lastHud = performance.now(); checkGoals(); syncHud(now); }
     }
     var d = new Date();
     var ph = S.phase(d);
@@ -563,6 +567,7 @@
   cv.addEventListener("pointercancel", endDrag);
 
   function afterWatering(Pl) {
+    Goals.ensure(world); world.records.waters++;
     if (!world.flags.intro && Pl.species === "fiddle") finishIntro();
     var st = Sim.stateOf(Pl, Date.now());
     if (Pl.species === "succulent" && Pl.m > 0.9 && st !== "wet") toast(Pl.name + ": “That's plenty. That's more than plenty. Namaste.”");
@@ -616,7 +621,7 @@
   function reduceMotion() { return ML.input.settings.reducedMotion(); }
   var menuRootEl = null;
   function openSheet() {
-    var ids = ["letter", "namebox", "card", "journal", "help", "settings", "menu", "panel"];
+    var ids = ["letter", "namebox", "card", "journal", "help", "settings", "goals", "menu", "panel"];
     for (var i = 0; i < ids.length; i++) if (!$(ids[i]).hidden) return $(ids[i]);
     return !$("title").hidden ? $("title") : null;
   }
@@ -811,10 +816,22 @@
     if (Pl.species !== "starter") acts.appendChild(actButton("Turn the pot", function () { turn(Pl); }));
     if (Sim.canCut(Pl, now)) acts.appendChild(actButton("Take a cutting", function () { cutting(Pl); }));
     acts.appendChild(actButton("Move", function () { startMove(Pl); }));
+    if (Pl.species !== "starter" && Goals.pots(world).length > 1) acts.appendChild(actButton("Pot: " + Goals.POTS[Pl.potStyle || "terracotta"], function () { nextPot(Pl); }));
     acts.appendChild(actButton(Pl.species === "starter" ? "Check the bubbles" : "Moisture meter", function () { meter(Pl); }));
     acts.appendChild(actButton("Give away", function () { giveAwayAsk(Pl); }));
   }
-  function sigOf(Pl, now) { return [Pl.id, Pl.jar, Pl.rooted >= 1, Sim.isRootbound(Pl), Sim.canCut(Pl, now), Pl.pot, Pl.tired || 0, Sim.canDivide(Pl)].join("|"); }
+  function sigOf(Pl, now) { return [Pl.id, Pl.jar, Pl.rooted >= 1, Sim.isRootbound(Pl), Sim.canCut(Pl, now), Pl.pot, Pl.tired || 0, Sim.canDivide(Pl), Pl.potStyle || ""].join("|"); }
+
+  function nextPot(Pl) {
+    var list = Goals.pots(world), i = list.indexOf(Pl.potStyle || "terracotta");
+    Pl.potStyle = list[(i + 1) % list.length];
+    if (Pl.potStyle === "terracotta") delete Pl.potStyle;
+    Snd.pop();
+    refreshPanel.sig = null; refreshPanel();
+    var again = [].filter.call($("pacts").querySelectorAll("button"), function (b) { return b.textContent.indexOf("Pot:") === 0; })[0];
+    if (again && navMode()) again.focus();
+    save();
+  }
 
   function closePanel() { $("panel").hidden = true; panelFor = null; refreshPanel.sig = null; }
   $("pclose").addEventListener("click", closePanel);
@@ -822,6 +839,7 @@
 
   function turn(Pl) {
     Sim.turn(world, Pl);
+    Goals.ensure(world); world.records.turns++;
     Snd.rustle();
     toast(Math.abs(Pl.lean) > 0.3 ? "You turned " + Pl.name + " around. It'll lean the other way for a while." : "You turned " + Pl.name + ". It noticed. It's choosing not to comment.", 3000);
     save();
@@ -867,6 +885,7 @@
   }
   function potJar(Pl) {
     if (!Sim.potJar(world, Pl)) return;
+    Goals.ensure(world); world.records.potted++;
     Snd.pop(); burstAt(Pl);
     closePanel();
     askName(Pl, true);
@@ -988,7 +1007,7 @@
   function startIntro() {
     world = Sim.newWorld(Date.now());
     var now = Date.now();
-    Sim.addPlant(world, "fiddle", 2, { boxed: true, g: 1.2, m: 0.06, pot: 0 });
+    Sim.addPlant(world, "fiddle", 2, { boxed: true, g: 1.6, m: 0.06, pot: 0 });
     var J = Sim.addPlant(world, "pothos", 3, { jar: true, jarStart: now, rootAt: now + HOUR, rooted: 0, g: 0, m: 1 });
     J.name = "";
     save();
@@ -1014,7 +1033,7 @@
     setTimeout(function () {
       letter("That's the whole job", "<p>Water when they're thirsty. Move them into light they like. Tap anyone to hear how they're doing. Repot them when roots poke out the bottom.</p>" +
         "<p>The plants grow in real time, so come back whenever: later today, next week, next year. <b>Nobody dies here.</b> They just get dramatic about it.</p>" +
-        "<p>The cutting in the kombucha bottle should have roots in about an hour.</p>", { label: "Got it" });
+        "<p>The cutting in the kombucha bottle should have roots in about an hour. <b>Goals</b>, up top, shows what's coming next and a few things to aim for.</p>", { label: "Got it" });
     }, 1500);
   }
 
@@ -1059,7 +1078,7 @@
   }
 
   // ---------- menu, settings ----------
-  var SHEETS = ["menu", "card", "journal", "namebox", "help", "settings"];
+  var SHEETS = ["menu", "card", "journal", "namebox", "help", "settings", "goals"];
   function closeAll() { closePanel(); SHEETS.forEach(function (id) { $(id).hidden = true; }); }
   function openMenu() { Snd.unlock(); if (can.held) putDownCan(); cancelMove(); closeAll(); $("menu").hidden = false; syncMenu(); }
   $("menub").addEventListener("click", openMenu);
@@ -1105,6 +1124,146 @@
     world = null;
     startIntro();
   });
+
+  // ---------- goals, what's coming, and the "all good" moment ----------
+  var wasGood = false, goodToldAt = 0;
+  function checkGoals() {
+    if (!world || !world.flags.intro) return;
+    Goals.ensure(world);
+    var fresh = world.goals.fresh;
+    var got = Goals.check(world);
+    if (fresh) { // an older save meeting goals for the first time: tick them quietly, say it once
+      world.goals.fresh = false;
+      if (got.length) { world.goals.unseen = true; toast("New: goals. You've already done " + got.length + " of them. Tap Goals, up top.", 6000); }
+      return;
+    }
+    if (!got.length) return;
+    world.goals.unseen = true;
+    var g = got[0];
+    Snd.chime();
+    toast("Goal done: " + g.text.charAt(0).toLowerCase() + g.text.slice(1) + ". You unlocked " + (g.pot ? "a new pot: " + Goals.POTS[g.pot].toLowerCase() + "." : Goals.DECOR[g.decor].toLowerCase() + " for the window.") + (got.length > 1 ? " (And " + (got.length - 1) + " more.)" : ""), 6500);
+    var b = $("nextb"); b.classList.remove("wiggle"); void b.offsetWidth; b.classList.add("wiggle");
+  }
+  // Everyone's fine: nobody has a note waiting, nobody's thirsty or soggy, no box or rooted jar waiting.
+  function allGood(now) {
+    if (!world.flags.intro || !world.plants.length) return false;
+    return world.plants.every(function (Pl) {
+      if (Pl.boxed || (Pl.jar && Pl.rooted >= 1)) return false;
+      if (Pl.jar) return true;
+      var st = Sim.stateOf(Pl, now);
+      if (st === "wet" || (st === "dry" && Pl.species !== "snake" && Pl.species !== "succulent")) return false;
+      return !hasNote(Pl, now);
+    });
+  }
+  function syncHud(now) {
+    if (!world) return;
+    var good = allGood(now), b = $("nextb");
+    b.hidden = !world.flags.intro;
+    var label = good ? "All good" : "Goals";
+    b.setAttribute("aria-label", good ? "All good. See what's coming and your goals" : "Goals and what's coming");
+    if (b.textContent !== label) b.textContent = label;
+    b.classList.toggle("good", good);
+    b.classList.toggle("new", !!(world.goals && world.goals.unseen));
+    if (good && !wasGood && now - goodToldAt > 20 * 60000 && !can.held) {
+      goodToldAt = now;
+      toast(W.pick(["Everyone's good for now. Go live your life. Tap All good to see what's coming.", "Nobody needs anything. Suspicious, but nice. Tap All good to see what's coming.", "All watered, all fine. The plants will take it from here."]), 6000);
+      b.classList.remove("wiggle"); void b.offsetWidth; b.classList.add("wiggle");
+    }
+    wasGood = good;
+  }
+  function openGoals() {
+    if (!world) return;
+    Snd.unlock(); if (can.held) putDownCan(); cancelMove(); closeAll();
+    $("toast").hidden = true;
+    Goals.ensure(world);
+    var now = Date.now();
+    var good = allGood(now);
+    $("gtitle").textContent = good ? "All good. Here's what's coming" : "What's coming";
+    var coming = Goals.coming(world, now).slice(0, 6);
+    $("gcoming").innerHTML = coming.length ? coming.map(function (c) { return "<li>" + esc(c.text) + "</li>"; }).join("") : "<li>Quiet days ahead. The plants are just growing.</li>";
+    var nDone = world.goals.done.length;
+    $("ghead").textContent = "Goals · " + nDone + " of " + Goals.GOALS.length;
+    $("glist").innerHTML = Goals.GOALS.map(function (g) {
+      var d = Goals.isDone(world, g.id);
+      return '<li class="' + (d ? "done" : "") + '"><span class="tick" aria-hidden="true">' + (d ? "✓" : "") + '</span><span class="what">' + esc(g.text) + (d ? '<span class="sr"> (done)</span>' : "") + '</span><span class="prize">' + esc(Goals.rewardName(g)) + "</span></li>";
+    }).join("");
+    var decor = Goals.decor(world), box = $("gdecor");
+    box.innerHTML = "";
+    decor.forEach(function (k) {
+      var on = !world.decorOff[k];
+      box.appendChild(actButton(Goals.DECOR[k] + ": " + (on ? "on" : "off"), function () {
+        if (world.decorOff[k]) delete world.decorOff[k]; else world.decorOff[k] = true;
+        save(); openGoals();
+      }, on ? "go" : ""));
+    });
+    $("gdecorbox").hidden = !decor.length;
+    world.goals.unseen = false;
+    $("goals").hidden = false;
+  }
+  $("nextb").addEventListener("click", openGoals);
+  $("mgoals").addEventListener("click", openGoals);
+  $("gclose").addEventListener("click", function () { $("goals").hidden = true; });
+  $("gok").addEventListener("click", function () { $("goals").hidden = true; });
+
+  // ---------- window decor (goal rewards), drawn behind the plants ----------
+  function drawDecor(t) {
+    if (!world || !world.goals) return;
+    var w = L.win, u = L.u, rm = reduceMotion();
+    if (Goals.decorShown(world, "lights")) { // a sagging string of bulbs across the top of the window
+      var n = Math.max(8, Math.round(w.w / (u * 0.35))), y0 = w.y + u * 0.08, sag = u * 0.25;
+      ctx.beginPath();
+      for (var i = 0; i <= 40; i++) { var k = i / 40; var x = w.x + w.w * k, y = y0 + Math.sin(k * Math.PI) * sag; if (!i) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+      R.inkStroke(ctx, INK.green, Math.max(1, u * 0.012), 0.7);
+      for (i = 1; i < n; i++) {
+        var kk = i / n, bx = w.x + w.w * kk, by = y0 + Math.sin(kk * Math.PI) * sag + u * 0.04;
+        var glow = phase === "night" || phase === "dusk";
+        if (glow) { ctx.beginPath(); ctx.arc(bx, by, u * 0.07, 0, 7); R.ink(ctx, INK.yellow, 0.35 + (rm ? 0 : 0.15 * Math.sin(t * 2 + i))); }
+        ctx.beginPath(); ctx.ellipse(bx, by, u * 0.022, u * 0.032, 0, 0, 7);
+        R.paper(ctx); R.ink(ctx, [INK.pink, INK.yellow, INK.blue, INK.green][i % 4], glow ? 0.95 : 0.75);
+      }
+    }
+    if (Goals.decorShown(world, "suncatcher")) { // hangs on a thread near the top left of the glass
+      var sx = w.x + w.w * 0.12, sy = w.y + u * 0.55, r = u * 0.13, spin = rm ? 0 : Math.sin(t * 0.8) * 0.25;
+      ctx.beginPath(); ctx.moveTo(sx, w.y); ctx.lineTo(sx, sy - r); R.inkStroke(ctx, INK.blue, 1, 0.6);
+      ctx.save(); ctx.translate(sx, sy); ctx.scale(Math.cos(spin), 1);
+      var cols = [INK.pink, INK.yellow, INK.blue, INK.green, INK.pink, INK.yellow];
+      for (i = 0; i < 6; i++) {
+        ctx.beginPath(); ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(i * Math.PI / 3) * r, Math.sin(i * Math.PI / 3) * r); ctx.lineTo(Math.cos((i + 1) * Math.PI / 3) * r, Math.sin((i + 1) * Math.PI / 3) * r); ctx.closePath();
+        R.paper(ctx, 0.6); R.ink(ctx, cols[i], 0.6);
+      }
+      ctx.restore();
+      if (phase === "day" || phase === "dawn") { // little rainbow spots on the wall
+        for (i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(sx + u * (0.5 + i * 0.22), sy + u * (0.9 + (i % 2) * 0.15), u * 0.03, 0, 7); R.ink(ctx, cols[i], 0.35); }
+      }
+    }
+    if (Goals.decorShown(world, "disco")) { // a disco ball over the middle of the window
+      var dx = w.x + w.w * 0.5, dy = w.y + u * 0.6, dr = u * 0.14;
+      ctx.beginPath(); ctx.moveTo(dx, w.y); ctx.lineTo(dx, dy - dr); R.inkStroke(ctx, INK.blue, 1.2, 0.7);
+      ctx.beginPath(); ctx.arc(dx, dy, dr, 0, 7); R.paper(ctx); R.ink(ctx, INK.blue, 0.35);
+      ctx.save(); ctx.beginPath(); ctx.arc(dx, dy, dr, 0, 7); ctx.clip();
+      var off = rm ? 0 : (t * u * 0.05) % (dr * 0.4);
+      ctx.beginPath();
+      for (var gx = -dr * 1.4 + off; gx < dr; gx += dr * 0.4) { ctx.moveTo(dx + gx, dy - dr); ctx.lineTo(dx + gx, dy + dr); }
+      for (var gy = -dr; gy < dr; gy += dr * 0.4) { ctx.moveTo(dx - dr, dy + gy); ctx.lineTo(dx + dr, dy + gy); }
+      R.inkStroke(ctx, INK.blue, 1, 0.5);
+      ctx.restore();
+      var flash = rm ? 0.5 : (Math.sin(t * 3) + 1) / 2;
+      for (i = 0; i < 4; i++) { // sparkles thrown on the wall
+        var a = i * 1.7 + (rm ? 0 : t * 0.3), px = dx + Math.cos(a) * u * 1.4, py = dy + u * 0.4 + Math.sin(a) * u * 0.5;
+        ctx.beginPath(); ctx.arc(px, py, u * 0.025, 0, 7); R.ink(ctx, i % 2 ? INK.pink : INK.yellow, 0.3 + 0.4 * flash);
+      }
+    }
+    if (Goals.decorShown(world, "pigeon") && phase !== "night") { // sits on the window's middle rail, left side, looking in
+      var px2 = w.x + w.w * 0.16, py2 = L.shelfY - u * 0.03, ps = u * 0.3, bob = rm ? 0 : (Math.sin(t * 1.3) > 0.8 ? ps * 0.12 : 0);
+      ctx.beginPath(); ctx.ellipse(px2, py2 - ps * 0.32, ps * 0.42, ps * 0.28, 0, 0, 7); R.paper(ctx); R.ink(ctx, INK.blue, 0.4);
+      ctx.beginPath(); ctx.ellipse(px2 - ps * 0.32, py2 - ps * 0.62 + bob, ps * 0.16, ps * 0.15, 0, 0, 7); R.paper(ctx); R.ink(ctx, INK.blue, 0.5);
+      ctx.beginPath(); ctx.ellipse(px2 - ps * 0.3, py2 - ps * 0.48 + bob * 0.6, ps * 0.12, ps * 0.07, 0, 0, 7); R.ink(ctx, INK.green, 0.55); R.ink(ctx, INK.pink, 0.25);
+      ctx.beginPath(); ctx.moveTo(px2 - ps * 0.46, py2 - ps * 0.63 + bob); ctx.lineTo(px2 - ps * 0.58, py2 - ps * 0.58 + bob); ctx.lineTo(px2 - ps * 0.46, py2 - ps * 0.57 + bob); R.ink(ctx, INK.yellow, 0.9); R.ink(ctx, INK.pink, 0.3);
+      ctx.beginPath(); ctx.arc(px2 - ps * 0.36, py2 - ps * 0.65 + bob, ps * 0.025, 0, 7); R.ink(ctx, INK.blue, 0.95);
+      ctx.beginPath(); ctx.moveTo(px2 + ps * 0.3, py2 - ps * 0.36); ctx.lineTo(px2 + ps * 0.6, py2 - ps * 0.2); ctx.lineTo(px2 + ps * 0.35, py2 - ps * 0.2); R.ink(ctx, INK.blue, 0.55);
+    }
+  }
 
   // journal
   $("mjournal").addEventListener("click", function () {
@@ -1176,13 +1335,14 @@
     var oc = document.createElement("canvas"); oc.width = w; oc.height = h;
     var octx = oc.getContext("2d");
     var saveL = L, saveCtx = ctx;
-    var Ls = S.computeLayout(w, h - 70);
+    var Ls = S.computeLayout(w, h - 70), t0shelfie = performance.now() / 1000;
     ctx = octx; L = Ls;
     var bg = S.background(Ls, phase, 1);
     octx.drawImage(bg, 0, 0);
     S.sunPatch(octx, Ls, phase);
     if (world.unlocked.shelf) S.drawShelf(octx, Ls);
     if (world.unlocked.hook) S.drawHook(octx, Ls, 0);
+    drawDecor(t0shelfie);
     var now = Date.now(), t = performance.now() / 1000;
     world.plants.slice().sort(function (a, b) { return rowZ(a.spot) - rowZ(b.spot); }).forEach(function (Pl) {
       var q = Ls.spots[Pl.spot]; drawPlantAt(Pl, q.x, q.y, Ls.u * q.s, t, now);

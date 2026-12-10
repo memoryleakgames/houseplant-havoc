@@ -29,7 +29,21 @@ h1, h2, h3 { font-weight: 800; margin: 0; }
 .acts.col { flex-direction: column; align-items: stretch; }
 .fine { font-size: .85em; color: #4C5966; margin: .5em 0 0; }
 
-#hud { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + var(--ml-safe, 0px)); right: calc(max(10px, env(safe-area-inset-right)) + var(--ml-safe, 0px)); z-index: 5; }
+#hud { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + var(--ml-safe, 0px)); right: calc(max(10px, env(safe-area-inset-right)) + var(--ml-safe, 0px)); z-index: 5;
+  display: flex; gap: 8px; align-items: flex-start; }
+#nextb.good { background: #FFE14D; }
+#nextb.new::after { content: ""; display: inline-block; width: .55em; height: .55em; margin-left: .4em; background: #FF6B57; border: 2px solid #000; vertical-align: .05em; }
+@media (prefers-reduced-motion: no-preference) { #nextb.wiggle { animation: hhwiggle .6s ease 2; } }
+@keyframes hhwiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
+ul.coming { margin: .4em 0 0; padding-left: 1.2em; }
+ul.coming li { margin: .25em 0; }
+ul.goals { list-style: none; margin: .5em 0 0; padding: 0; }
+ul.goals li { display: flex; gap: .6em; align-items: baseline; padding: .3em 0; border-top: 2px solid #EFE7D3; }
+ul.goals li .tick { flex: none; width: 1.3em; height: 1.3em; border: 2px solid #000; text-align: center; line-height: 1.1em; font-weight: 800; background: #fff; }
+ul.goals li.done .tick { background: #22AA3A; }
+ul.goals li .what { flex: 1; }
+ul.goals li .prize { flex: none; font-size: .85em; color: #4C5966; text-align: right; max-width: 45%; }
+ul.goals li.done .prize { color: #1D6831; font-weight: 500; }
 
 /* Sheets: the studio frame */
 .sheet { position: fixed; z-index: 10; background: #fff; border: 3px solid #000; box-shadow: var(--shadow);
@@ -145,3 +159,13 @@ input, textarea { -webkit-touch-callout: default; -webkit-user-select: text; use
 @media (max-height: 300px) { #pour { padding: 6px 12px 8px; gap: 4px; } }
 #pour.side { left: auto; transform: none; right: calc(10px + var(--ml-safe, 0px)); }
 #pour.side.on { transform: translate(3px, 3px); }
+
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* short sideways phones: keep wide sheets clear of the arcade link in the top-left corner */
+@media (max-height: 420px) and (min-width: 600px) {
+  .sheet.wide { left: auto; right: max(12px, env(safe-area-inset-right)); transform: none; top: 8px; width: min(520px, calc(100vw - 190px)); max-height: calc(100dvh - 16px); }
+}
+/* upright phones: start wide sheets below the arcade link and the top buttons */
+@media (max-width: 599px) {
+  .sheet.wide { top: calc(64px + env(safe-area-inset-top)); max-height: calc(100dvh - 76px - env(safe-area-inset-top)); }
+}

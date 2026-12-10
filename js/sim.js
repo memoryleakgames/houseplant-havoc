@@ -51,7 +51,7 @@
       created: now, lastSeen: now, nextId: 1, plants: [],
       unlocked: { shelf: false, hook: false }, seen: [],
       gifts: { last: now, count: 0 },
-      records: { grown: 0, given: 0, cuttings: 0, repots: 0, leaves: 0, trims: 0, splits: 0 },
+      records: { grown: 0, given: 0, cuttings: 0, repots: 0, leaves: 0, trims: 0, splits: 0, waters: 0, turns: 0, potted: 0 },
       flags: { intro: false, persistAsked: false, cardOffered: false },
       journal: []
     };
@@ -82,6 +82,34 @@
     return null;
   };
 
+  // Young plants grow fast, so the first day already has new leaves in it (a few hours for a sprout, half a day for the next stage).
+  function earlyMul(g) { return g < 1 ? 10 : g < 2 ? 8 : g < 3 ? 3 : 1; }
+
+  // Roughly how many hours until this plant's next new leaf, at its current light, mood and soil.
+  // null when it can't grow more in this pot (root-bound or fully grown).
+  Sim.hoursToLeaf = function (P, now) {
+    if (P.jar || P.boxed) return null;
+    var cap = Sim.capOf(P);
+    if (P.g >= cap - 0.0001) return null;
+    var sp = SP[P.species];
+    var lightMul = (P.species === "starter" || lightOK(P.species, HH.S.SPOT_LIGHT[P.spot])) ? 1 : 0.6;
+    var fussMul = (FUSS_SLOWS[P.species] && now < (P.fussUntil || 0)) ? 0.7 : 1;
+    var rate = lightMul * fussMul * earlyMul(P.g) / sp.stageH;
+    if (P.m < DRY) rate *= 0.5;
+    if (P.boostUntil && now < P.boostUntil) rate *= 1.25;
+    var target = Math.min(cap, Math.floor(P.g) + 1);
+    var h = (target - P.g) / rate;
+    if (P.m > 1) h += (P.m - 1) * EXCESS_DRAIN_H; // no growth while soggy
+    return h;
+  };
+  // Hours until the soil is dry enough to complain (0 if already dry).
+  Sim.hoursToThirst = function (P) {
+    if (P.jar || P.boxed) return null;
+    var h = Math.max(0, P.m - 1) * EXCESS_DRAIN_H;
+    return h + Math.max(0, Math.min(1, P.m) - DRY) * SP[P.species].thirst;
+  };
+  Sim.giftWait = function (W) { return (W.gifts.count < 2 ? 2 : 10) * HOUR; };
+
   // Advance one plant by `hours` (keep chunks small, about an hour or less). grow=false still dries the soil.
   function advance(P, hours, now, grow, events) {
     if (P.boxed) return;
@@ -90,7 +118,7 @@
     var light = HH.S.SPOT_LIGHT[P.spot];
     var lightMul = (P.species === "starter" || lightOK(P.species, light)) ? 1 : 0.6;
     var fussMul = (FUSS_SLOWS[P.species] && now < (P.fussUntil || 0)) ? 0.7 : 1;
-    var rate = grow ? lightMul * fussMul / sp.stageH : 0;
+    var rate = grow ? lightMul * fussMul * earlyMul(P.g) / sp.stageH : 0;
     var h = hours, gain = 0;
     // 1. extra water drains away; no growth while soggy
     if (P.m > 1) {
@@ -273,8 +301,7 @@
     var next = null;
     for (var i = 0; i < GIFT_ORDER.length; i++) if (W.seen.indexOf(GIFT_ORDER[i]) < 0) { next = GIFT_ORDER[i]; break; }
     if (!next) return null;
-    var wait = W.gifts.count < 2 ? 2 : 10;
-    if (now - W.gifts.last < wait * HOUR) return null;
+    if (now - W.gifts.last < Sim.giftWait(W)) return null;
     var spot = Sim.bestSpot(W, next);
     if (spot == null) return null;
     var P = Sim.addPlant(W, next, spot, { g: next === "starter" ? 0.8 : 1.2, m: 0.7, pot: 0 });
