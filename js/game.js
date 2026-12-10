@@ -68,6 +68,7 @@
     pb.style.width = side ? Math.min(240, free - 20) + "px" : "";
     // turning the phone keeps the can in hand (it glides to its new spot); otherwise it snaps home
     if (!can.held) { can.aim = null; can.home = true; can.x = can.tx = L.can.x; can.y = can.ty = L.can.y; can.tilt = can.ttilt = 0; }
+    if (typeof snapTools === "function") snapTools();
   }
   window.addEventListener("resize", resize);
   S.onArt = resize; // the painted background moves the sill once it loads
@@ -261,6 +262,8 @@
         ctx.beginPath(); ctx.ellipse(x, q.y - 2, s * 0.36, s * 0.07, 0, 0, 7);
         R.tone(ctx, INK.pink, 0.6, 4, 1);
       }
+      if (Pl._popT && t - Pl._popT < 0.55 && t >= Pl._popT) lift += s * 0.16 * Math.sin((t - Pl._popT) / 0.55 * Math.PI);
+      if (heldTool && toolCanUse(heldTool, Pl)) { ctx.beginPath(); ctx.ellipse(x, q.y - 2, s * 0.36, s * 0.07, 0, 0, 7); R.tone(ctx, INK.yellow, 0.95, 4, 1); }
       drawPlantAt(Pl, x, q.y - lift, s, t, now);
       if (mode === "long" && world.daily && world.daily.seen && !world.daily.solved && !Daily.off(world.daily) && !Pl.boxed) moodBadge(x - s * 0.3, q.y - s * 0.05, s, !moodCache[Pl.id], t);
       if (hasNote(Pl, now)) drawNote(x + s * 0.28, (Pl._top || q.y - s) + s * 0.05, s, t, Pl.seed);
@@ -278,6 +281,24 @@
       var k = (t - f.t0) / f.life;
       if (f.kind === "drop") {
         ctx.beginPath(); ctx.ellipse(f.x + f.vx * k, f.y + f.dist * k * k, 2.2, 3.4, 0, 0, 7); R.ink(ctx, INK.blue, 0.8 * (1 - k * 0.5));
+      } else if (f.kind === "leaf") {
+        if (k < 0) return;
+        var lx = f.x + Math.sin(k * 7) * f.sway, ly = f.y + (f.to - f.y) * Math.min(1, k * 1.15);
+        ctx.save(); ctx.translate(lx, ly); ctx.rotate(Math.sin(k * 6) * 0.9);
+        ctx.beginPath(); ctx.ellipse(0, 0, L.u * 0.05, L.u * 0.022, 0, 0, 7); R.ink(ctx, INK.yellow, 0.85 * (1 - Math.max(0, k - 0.8) * 5)); R.ink(ctx, INK.pink, 0.3 * (1 - k));
+        ctx.restore();
+      } else if (f.kind === "sprig") {
+        if (k < 0) return;
+        var sx = f.x + (f.x2 - f.x) * k, sy = f.y + (f.y2 - f.y) * k - Math.sin(k * Math.PI) * L.u * 0.5;
+        ctx.save(); ctx.translate(sx, sy); ctx.rotate(k * 4);
+        ctx.beginPath(); ctx.moveTo(0, L.u * 0.06); ctx.lineTo(0, -L.u * 0.04); R.inkStroke(ctx, INK.green, Math.max(1.5, L.u * 0.015), 0.9);
+        ctx.beginPath(); ctx.ellipse(L.u * 0.025, -L.u * 0.04, L.u * 0.035, L.u * 0.018, -0.5, 0, 7); R.ink(ctx, INK.green, 0.85);
+        ctx.restore();
+      } else if (f.kind === "dirt") {
+        if (k < 0) return;
+        var tt = k * f.life;
+        ctx.beginPath(); ctx.arc(f.x + f.vx * tt, f.y + f.vy * tt + 0.5 * f.g * tt * tt, Math.max(1.5, L.u * 0.012), 0, 7);
+        R.ink(ctx, INK.pink, 0.6 * (1 - k)); R.ink(ctx, INK.blue, 0.5 * (1 - k));
       } else if (f.kind === "burst") {
         for (var i = 0; i < 8; i++) {
           var a = i / 8 * Math.PI * 2;
@@ -323,6 +344,8 @@
         }
       }
     }
+
+    drawTools(t);
 
     // night: the room dims a little; the print stays readable
     if (phase === "night") { R.rect(ctx, 0, 0, L.W, L.H); R.ink(ctx, INK.blue, 0.12); }
@@ -500,6 +523,7 @@
   }
 
   function pickUpCan() {
+    holsterTool();
     can.held = true; can.home = false; can.aim = null;
     can.tx = can.x + L.u * 0.15; can.ty = can.y - L.u * 0.35; can.ttilt = 0.12;
     closePanel(); Snd.tap();
@@ -555,6 +579,150 @@
     save();
   }
 
+
+  // ---------- the tool caddy: pruners and a trowel, held like the can ----------
+  // Tap a tool to pick it up, tap plants to use it as many times as you like, tap the tool again (or Back) to put
+  // it away. Pruners trim tired leaves, or take a cutting when there's nothing to trim. The trowel repots a
+  // rootbound plant, or pots up a rooted cutting. The plant's panel still has every action as a button.
+  var TOOLS = ["pruners", "trowel"];
+  var tools = { pruners: { x: 0, y: 0, tx: 0, ty: 0, rot: 0, trot: 0, actT: -9 }, trowel: { x: 0, y: 0, tx: 0, ty: 0, rot: 0, trot: 0, actT: -9 } };
+  var heldTool = null, toolTarget = null;
+  function toolHome(k) { return { x: L.can.x + L.u * (k === "pruners" ? 0.76 : 1.16), y: L.can.y }; }
+  function snapTools() { TOOLS.forEach(function (k) { if (heldTool === k) return; var h = toolHome(k); var o = tools[k]; o.x = o.tx = h.x; o.y = o.ty = h.y; o.rot = o.trot = 0; }); }
+  function toolCanUse(k, Pl) {
+    if (!Pl || Pl.boxed) return false;
+    if (k === "pruners") return !Pl.jar && (Sim.canTrim(Pl) || Sim.canCut(Pl, clock()));
+    return Pl.jar ? Pl.rooted >= 1 : Sim.isRootbound(Pl);
+  }
+  function toolNeeded(k) { return world && world.plants.some(function (Pl) { return k === "pruners" ? Sim.canTrim(Pl) : toolCanUse("trowel", Pl); }); }
+  function hitTool(x, y) {
+    for (var i = 0; i < TOOLS.length; i++) {
+      var o = tools[TOOLS[i]];
+      if (Math.abs(x - o.x) < L.u * 0.24 && y < o.y + L.u * 0.08 && y > o.y - L.u * 0.6) return TOOLS[i];
+    }
+    return null;
+  }
+  function pickUpTool(k) {
+    if (can.held) putDownCan();
+    if (heldTool && heldTool !== k) holsterTool();
+    heldTool = k; toolTarget = null;
+    var o = tools[k]; o.tx = o.x + L.u * 0.1; o.ty = o.y - L.u * 0.3; o.trot = -0.35;
+    closePanel(); Snd.tap();
+    var f = "toolTip_" + k;
+    if (!world.flags[f]) {
+      world.flags[f] = 1;
+      var how = navMode() ? "Choose a plant and press confirm. Back puts them away." : "Tap plants to use them. Tap the " + (k === "pruners" ? "pruners" : "trowel") + " again to put " + (k === "pruners" ? "them" : "it") + " away.";
+      toast((k === "pruners" ? "Pruners: trim tired leaves, or take a cutting from a big plant. " : "Trowel: repot a plant that's outgrown its pot, or pot up a cutting with roots. ") + how, 7000);
+    }
+  }
+  function holsterTool() {
+    if (!heldTool) return;
+    heldTool = null; toolTarget = null;
+  }
+  function putAway() { if (can.held) putDownCan(); holsterTool(); }
+  function toggleTool(k) { if (heldTool === k) { holsterTool(); Snd.tap(); } else pickUpTool(k); }
+  function aimTool(Pl) {
+    var o = tools[heldTool]; if (!o) return;
+    if (!Pl) return;
+    toolTarget = Pl.id;
+    var q = spotXY(Pl.spot), s = sizeAt(Pl.spot);
+    if (heldTool === "pruners") { o.tx = q.x + s * 0.3; o.ty = (Pl._top || q.y - s) + s * 0.55; o.trot = -0.55; }
+    else { o.tx = q.x + s * 0.32; o.ty = q.y - P.potDims(Pl.pot, s).h * 0.55; o.trot = -0.7; }
+  }
+  function nowS() { return performance.now() / 1000; }
+  function useTool(Pl) {
+    var k = heldTool; if (!k || !Pl) return;
+    aimTool(Pl);
+    if (Pl.boxed) { toast("Open the box first.", 2500); return; }
+    var t = nowS(), q = spotXY(Pl.spot), s = sizeAt(Pl.spot);
+    if (k === "pruners") {
+      if (Pl.jar) { toast("It's a cutting. There's nothing to cut. It's all stem.", 3000); return; }
+      if (Sim.canTrim(Pl)) {
+        var n = Pl.tired || 1;
+        tools.pruners.actT = t;
+        for (var i = 0; i < Math.min(3, n); i++) fx.push({ kind: "leaf", x: q.x + (i - 1) * s * 0.12, y: (Pl._top || q.y - s) + s * (0.45 + i * 0.08), to: q.y + s * 0.02, sway: (i % 2 ? 1 : -1) * s * 0.12, t0: t + 0.12 + i * 0.12, life: 1.1 });
+        trim(Pl);
+        return;
+      }
+      if (Sim.canCut(Pl, clock())) {
+        tools.pruners.actT = t;
+        var before = world.plants.length;
+        cutting(Pl);
+        var J = world.plants.length > before ? world.plants[world.plants.length - 1] : null;
+        if (J && J.jar) { var qj = spotXY(J.spot); J._popT = t + 0.6; fx.push({ kind: "sprig", x: q.x + s * 0.2, y: (Pl._top || q.y - s) + s * 0.5, x2: qj.x, y2: qj.y - sizeAt(J.spot) * 0.5, t0: t + 0.1, life: 0.6 }); }
+        Snd.snip();
+        return;
+      }
+      Snd.tap();
+      var sp = SP[Pl.species];
+      toast(Pl.species === "starter" ? "You can't prune sourdough. You tried, though. Respect." :
+        sp.cutting && Pl.g >= 4 ? Pl.name + " just gave a cutting. Give it a day or so." :
+        sp.cutting ? "Nothing to trim, and " + Pl.name + " is too small for a cutting yet." :
+        "Nothing to trim on " + Pl.name + ". Looking sharp.", 3200);
+      return;
+    }
+    // trowel
+    if (Pl.jar) {
+      if (Pl.rooted >= 1) { tools.trowel.actT = t; dirtAt(q.x, q.y - s * 0.3, s); potJar(Pl); Pl._popT = t; }
+      else toast("No roots yet. Give it a little longer.", 2600);
+      return;
+    }
+    if (Sim.isRootbound(Pl)) {
+      tools.trowel.actT = t; Pl._popT = t + 0.05;
+      dirtAt(q.x, q.y - s * 0.25, s);
+      setTimeout(function () { dirtAt(q.x, q.y - s * 0.2, s); }, 220);
+      repot(Pl);
+      return;
+    }
+    Snd.tap();
+    toast(Pl.species === "starter" ? Pl.name + " lives in a jar. No trowel needed. *burp*" :
+      Pl.pot >= 2 ? Pl.name + " is already in the biggest pot." :
+      Pl.name + ": “I'm FINE in this pot. I have room. Leave me alone.”", 3200);
+  }
+  function dirtAt(x, y, s) {
+    var t = nowS();
+    for (var i = 0; i < 10; i++) fx.push({ kind: "dirt", x: x, y: y, vx: (Math.random() - 0.5) * s * 1.2, vy: -s * (0.4 + Math.random() * 0.5), g: s * 2.4, t0: t, life: 0.55 + Math.random() * 0.2 });
+  }
+  // painting
+  function paintPruners(g, s, open) {
+    var a = 0.06 + open * 0.32, py = -s * 0.27;
+    [-1, 1].forEach(function (d) {
+      g.save(); g.translate(0, py); g.rotate(d * a);
+      g.beginPath(); g.moveTo(-d * s * 0.03, 0); g.quadraticCurveTo(d * s * 0.05, -s * 0.13, d * s * 0.005, -s * 0.27); g.lineTo(-d * s * 0.02, -s * 0.03); g.closePath();
+      R.ink(g, INK.blue, 0.75);
+      g.beginPath(); g.moveTo(0, s * 0.02); g.quadraticCurveTo(-d * s * 0.08, s * 0.11, -d * s * 0.06, s * 0.25);
+      R.inkStroke(g, INK.pink, Math.max(4, s * 0.075), 0.85);
+      g.restore();
+    });
+    g.beginPath(); g.arc(0, py, Math.max(2, s * 0.028), 0, 7); R.ink(g, INK.yellow, 0.95); R.ink(g, INK.pink, 0.3);
+  }
+  function paintTrowel(g, s) {
+    g.beginPath(); g.rect(-s * 0.04, -s * 0.22, s * 0.08, s * 0.22); R.ink(g, INK.yellow, 0.9); R.ink(g, INK.pink, 0.45);
+    g.beginPath(); g.rect(-s * 0.028, -s * 0.28, s * 0.056, s * 0.07); R.ink(g, INK.blue, 0.55);
+    g.beginPath(); g.moveTo(-s * 0.1, -s * 0.28); g.lineTo(s * 0.1, -s * 0.28); g.quadraticCurveTo(s * 0.11, -s * 0.46, 0, -s * 0.58); g.quadraticCurveTo(-s * 0.11, -s * 0.46, -s * 0.1, -s * 0.28); g.closePath();
+    R.ink(g, INK.blue, 0.6); R.ink(g, INK.green, 0.12);
+    g.beginPath(); g.moveTo(0, -s * 0.3); g.lineTo(0, -s * 0.52); R.inkStroke(g, INK.blue, Math.max(1.2, s * 0.012), 0.6);
+  }
+  function drawTools(t) {
+    var s = L.u, kk = Math.min(1, (lastDt || 0.016) * 14);
+    var order = TOOLS.slice().sort(function (a, b) { return (a === heldTool) - (b === heldTool); });
+    order.forEach(function (k) {
+      var o = tools[k];
+      if (heldTool !== k) { var h = toolHome(k); o.tx = h.x; o.ty = h.y; o.trot = 0; }
+      else if (toolTarget) { var Pt = plantById(toolTarget); if (Pt) aimTool(Pt); else toolTarget = null; }
+      o.x += (o.tx - o.x) * kk; o.y += (o.ty - o.y) * kk; o.rot += (o.trot - o.rot) * kk;
+      var ak = (t - o.actT) / 0.45, act = ak >= 0 && ak < 1 ? Math.sin(ak * Math.PI) : 0;
+      var hop = 0;
+      if (heldTool !== k && !reduceMotion() && toolNeeded(k)) hop = Math.max(0, Math.sin(t * 5 + (k === "trowel" ? 1.3 : 0))) * (Math.sin(t * 0.9 + 0.7) > 0.6 ? s * 0.05 : 0);
+      if (selected === "tool:" + k && navMode()) { ctx.beginPath(); ctx.ellipse(o.x, o.y - 2, s * 0.2, s * 0.05, 0, 0, 7); R.tone(ctx, INK.pink, 0.7, 4, 1); }
+      if (heldTool === k) { var h2 = toolHome(k); ctx.beginPath(); ctx.ellipse(h2.x, h2.y - 2, s * 0.16, s * 0.04, 0, 0, 7); R.ink(ctx, INK.blue, 0.18); }
+      var rot = o.rot + (k === "trowel" ? -act * 0.5 : 0), dy = k === "trowel" ? act * s * 0.12 : 0;
+      var open = k === "pruners" ? (heldTool === k ? 0.7 * (1 - act) : 0) : 0;
+      cutout(function (g, cx, cy) { g.translate(cx, cy); g.rotate(rot); if (k === "pruners") paintPruners(g, s, open); else paintTrowel(g, s); },
+        o.x, o.y - hop + dy, s * 1.3, s * 0.8, s * 0.5, Math.max(1.5, s * 0.025));
+    });
+  }
+
   cv.addEventListener("pointerdown", function (e) {
     if (!started || !world) return;
     Snd.unlock();
@@ -565,8 +733,15 @@
       if (ms != null) { moveMode.target = ms; finishMove(); } else cancelMove();
       return;
     }
+    var tk = !can.pouring && hitTool(p.x, p.y);
+    if (tk) { drag = { kind: "tooltap", k: tk }; return; }
     if (hitCan(p.x, p.y) && !can.pouring) { drag = { kind: "cantap", sx: p.x, sy: p.y }; return; }
     var Pl = hitPlant(p.x, p.y);
+    if (heldTool) {
+      if (Pl) useTool(Pl);
+      else { var ot = tools[heldTool]; toolTarget = null; ot.tx = p.x; ot.ty = p.y + L.u * 0.25; ot.trot = -0.35; }
+      return;
+    }
     if (can.held) {
       if (canWater(Pl) && e.pointerType !== "mouse") {
         // touch and pen: tapping a plant aims the can; the pour button below does the pouring,
@@ -590,6 +765,7 @@
     var p = pos(e);
     if (!drag) {
       if (can.held && !can.aim && !can.target && e.pointerType === "mouse") { can.tx = p.x; can.ty = p.y + L.u * 0.2; can.ttilt = 0.12; }
+      if (heldTool && e.pointerType === "mouse") { var Ph = hitPlant(p.x, p.y), ot = tools[heldTool]; if (Ph) aimTool(Ph); else { toolTarget = null; ot.tx = p.x; ot.ty = p.y + L.u * 0.25; ot.trot = -0.35; } }
       return;
     }
     if (drag.kind === "pour") {
@@ -620,6 +796,7 @@
     }
     drag = null;
     if (d.kind === "cantap") { if (can.held) putDownCan(); else pickUpCan(); }
+    else if (d.kind === "tooltap") toggleTool(d.k);
     else if (d.kind === "plant") {
       var Pd = plantById(d.id);
       if (!Pd) return;
@@ -673,9 +850,9 @@
   // or, with the can held, pours while held. Back puts the can down. Pause opens the menu.
   var input = ML.input.create({
     actions: {
-      choose: { keys: ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"], pad: [14, 15, 12, 13], label: "Choose the can or a plant", touch: "Tap it" },
-      confirm: { keys: ["Enter", "NumpadEnter", "Space"], pad: [0], label: "Pick up the can, open a plant, or hold to pour", touch: "Tap the can, tap a plant, then hold the pour button" },
-      back: { keys: ["Escape", "Backspace"], pad: [1], label: "Put the can down, or close", touch: "Tap the can again" },
+      choose: { keys: ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"], pad: [14, 15, 12, 13], label: "Choose a tool or a plant", touch: "Tap it" },
+      confirm: { keys: ["Enter", "NumpadEnter", "Space"], pad: [0], label: "Pick up a tool, open a plant, use the tool on it (hold to pour)", touch: "Tap a tool, then tap plants (the can pours with the hold button)" },
+      back: { keys: ["Escape", "Backspace"], pad: [1], label: "Put the tool down, or close", touch: "Tap the tool again" },
       pause: { keys: ["Escape", "KeyP"], pad: [9], label: "Menu", touch: "Tap Menu" },
       help: { keys: ["KeyH", "Slash"], pad: [8], label: "How to play" },
       mute: { keys: ["KeyM"], pad: [], label: "Sound on or off" },
@@ -686,6 +863,7 @@
       if (!$("menu").hidden) { $("menu").hidden = true; return; }
       // Esc is also Back: with the can in hand or a move under way, it undoes that first
       if (can.held && !can.pouring) { putDownCan(); input.update(); return; }
+      if (heldTool) { holsterTool(); input.update(); return; }
       if (moveMode) { cancelMove(); input.update(); return; }
       openMenu();
     },
@@ -715,6 +893,7 @@
   // targets in play, for arrow/stick navigation: the can and every plant
   function targets() {
     var list = [{ id: "can", x: L.can.x, y: L.can.y - L.u * 0.2 }];
+    TOOLS.forEach(function (k) { var h = toolHome(k); list.push({ id: "tool:" + k, x: h.x, y: h.y - L.u * 0.25 }); });
     world.plants.forEach(function (Pl) {
       var q = spotXY(Pl.spot), s = sizeAt(Pl.spot);
       list.push({ id: Pl.id, x: q.x, y: q.y - s * 0.4 });
@@ -762,8 +941,10 @@
     if (input.pressed("confirm")) {
       if (!selected) { selected = "can"; return; }
       if (selected === "can") { if (can.held) putDownCan(); else pickUpCan(); return; }
+      if (String(selected).indexOf("tool:") === 0) { toggleTool(selected.slice(5)); return; }
       var Pl = plantById(selected);
       if (!Pl) return;
+      if (heldTool) { useTool(Pl); return; }
       if (can.held) {
         if (canWater(Pl)) {
           can.aim = Pl.id; padPour = { id: Pl.id };
@@ -773,6 +954,7 @@
     }
     if (padPour && input.released("confirm")) endPadPour();
     if (input.pressed("back") && can.held) putDownCan();
+    if (input.pressed("back") && heldTool) { holsterTool(); Snd.tap(); }
   }
   function endPadPour() {
     var id = padPour.id; clearTimeout(padPour.timer); padPour = null;
@@ -781,6 +963,7 @@
   }
   // with the can held, it hovers over whichever plant is chosen
   function hoverSelected(id) {
+    if (heldTool) { var Pt = plantById(id || selected); if (Pt) aimTool(Pt); return; }
     if (!can.held) return;
     var Pl = plantById(id || selected);
     can.target = canWater(Pl) ? Pl.id : null;
@@ -1129,7 +1312,7 @@
   function startWeek() {
     if (mode === "long") { if (world && started) save(); longWorld = world; }
     closeAll(); letterQueue.length = 0; $("letter").hidden = true;
-    if (can.held) putDownCan(); cancelMove();
+    putAway(); cancelMove();
     var d = new Date(); d.setHours(9, 0, 0, 0);
     mode = "week"; run = Week.newRun(d.getTime()); run.phase = "day";
     world = null; selected = null;
@@ -1182,7 +1365,7 @@
     if (!world || !run) return;
     if (run.over) { showParty(); return; }
     if (run.day === 6) { party(); return; }
-    Snd.unlock(); if (can.held) putDownCan(); cancelMove(); closeAll(); $("toast").hidden = true;
+    Snd.unlock(); putAway(); cancelMove(); closeAll(); $("toast").hidden = true;
     world.plants.forEach(function (Pl) { Pl.socialMul = Week.mulFor(Week.social(world, Pl, L)); });
     world.lastSeen = run.now;
     var leanBefore = {}; world.plants.forEach(function (Pl) { leanBefore[Pl.id] = Math.abs(Pl.lean || 0); });
@@ -1231,7 +1414,7 @@
     return n.length < 3 ? n.join(" and ") : n.slice(0, -1).join(", ") + " and " + n[n.length - 1];
   }
   function party() {
-    Snd.unlock(); if (can.held) putDownCan(); cancelMove(); closeAll(); $("toast").hidden = true;
+    Snd.unlock(); putAway(); cancelMove(); closeAll(); $("toast").hidden = true;
     run.over = true; run.phase = "dusk"; S.dirty = true;
     run.result = Week.party(world, L, run.now);
     Week.setBest(run.result.stars);
@@ -1298,7 +1481,7 @@
   var SHEETS = ["menu", "card", "journal", "namebox", "help", "settings", "goals", "codepad"];
   function closeAll() { closePanel(); SHEETS.forEach(function (id) { $(id).hidden = true; }); }
   function openMenu() {
-    Snd.unlock(); if (can.held) putDownCan(); cancelMove(); closeAll(); $("menu").hidden = false; syncMenu();
+    Snd.unlock(); putAway(); cancelMove(); closeAll(); $("menu").hidden = false; syncMenu();
     var wk = mode === "week";
     ["mcard", "mjournal", "mgoals"].forEach(function (id) { $(id).hidden = wk; });
     $("mreset").textContent = wk ? "Restart the week" : "Start over"; $("mreset").dataset.sure = "";
@@ -1555,7 +1738,7 @@
 
   function openGoals() {
     if (!world) return;
-    Snd.unlock(); if (can.held) putDownCan(); cancelMove(); closeAll();
+    Snd.unlock(); putAway(); cancelMove(); closeAll();
     $("toast").hidden = true;
     Goals.ensure(world);
     var now = clock();
@@ -1795,7 +1978,7 @@
     get world() { return world; },
     get can() { return can; }, get drag() { return drag; }, get started() { return started; },
     get selected() { return selected; }, get moveMode() { return moveMode; }, get run() { return run; }, get mode() { return mode; },
-    nextDay: function () { nextDay(); }, startWeek: function () { startWeek(); }, today: function () { return todayPuzzle(clock()); }, move: function (Pl, spot) { doMove(Pl, spot); }, checkSolved: function () { checkSolved(clock()); },
+    nextDay: function () { nextDay(); }, startWeek: function () { startWeek(); }, today: function () { return todayPuzzle(clock()); }, move: function (Pl, spot) { doMove(Pl, spot); }, tool: function () { return heldTool; }, sel: function () { return selected; }, checkSolved: function () { checkSolved(clock()); },
     away: function (hours) { if (world) { world.lastSeen -= hours * HOUR; world.plants.forEach(function (p) { if (p.jar) { p.jarStart -= hours * HOUR; p.rootAt -= hours * HOUR; } if (p.nextCut) p.nextCut -= hours * HOUR; }); world.gifts.last -= hours * HOUR; world.created -= hours * HOUR; resume(); } },
     save: save,
     step: function (n, ms) { var ts = performance.now(); for (var i = 0; i < (n || 1); i++) { ts += (ms || 16); update(ts); } }

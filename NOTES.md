@@ -157,6 +157,16 @@ or pushing). Not yet checked on a real phone. Not on the home page.
   While salty plants is off, about 1 in 6 happy lines is a gripe about censorship (`W.CENSORED` in
   `js/words.js`), some giving part of the code or the touch trick (tap the title five times). The away group chat
   sometimes gets one too. They stop once the cheat is on.
+- Dec 10, 2026: **Tool caddy: pruners and trowel** (owner: the can shouldn't be the only hands-on tool; tools should
+  work like the can: pick up, use on as many plants as you like, put away).
+  - Pruners and a trowel stand on the floor beside the can. Tap one to pick it up (it puts the can or the other
+    tool down), tap plants, tap it again (or Back/Esc) to put it away. A held tool never opens the plant panel.
+  - Pruners: trim tired leaves (leaves flutter down), or, with nothing to trim, take a cutting (a sprig flies to
+    the new jar). Trowel: repot a rootbound plant (it hops, soil flies), or pot up a rooted cutting.
+  - Wrong job: a short, in-character reason ("I'm FINE in this pot"). A tool at home hops when a plant needs it;
+    while held, plants it can work on get a yellow ring.
+  - Keyboard/controller: the tools are targets next to the can; confirm picks up, confirm on a plant uses it,
+    Back puts it away. The plant panel still has every action as a button.
 - Untested by hand: Today's sill on a phone, how hard days feel over a real week.
 
 ## Next / open
