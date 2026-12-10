@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <!-- Source of images/social-card.png (1200x630). Re-render (from the houseplant-havoc folder):
-  "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless --disable-gpu --hide-scrollbars --window-size=1200,630 --virtual-time-budget=3000 --screenshot="%CD%\images\social-card.png" "file:///%CD%/tools/social.html" -->
+  "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless --disable-gpu --hide-scrollbars --window-size=1200,630 --virtual-time-budget=3000 --screenshot="%CD%\images\social-card.png" "file:///%CD%/tools/social.html"
+  With #home it draws the 1200x675 home page picture instead (window-size 1200,675; save as images/home-card.png,
+  then the site README's command makes site/images/houseplant-havoc.webp). -->
 <html><head><meta charset="utf-8">
 <base href="../">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;800&display=swap" rel="stylesheet">
@@ -15,7 +17,9 @@ var drawn = 0;
 function go() {
   drawn++;
   var c = document.getElementById("c"), ctx = c.getContext("2d"), R = HH.R, S = HH.S;
-  var L = S.computeLayout(1200, 540);
+  var home = location.hash === "#home", SH = home ? 675 : 540;
+  if (home) { c.height = 675; }
+  var L = S.computeLayout(1200, SH);
   ctx.drawImage(S.background(L, "day", 1), 0, 0);
   S.sunPatch(ctx, L, "day");
   S.drawShelf(ctx, L);
@@ -32,7 +36,17 @@ function go() {
     for (var j = 0; j < 8; j++) { var an = j / 8 * Math.PI * 2; ctx.drawImage(pp, ox + Math.cos(an) * r, oy + Math.sin(an) * r); }
     ctx.drawImage(a, ox, oy);
   });
-  R.grainOver(ctx, 1200, 540);
+  R.grainOver(ctx, 1200, SH);
+  if (home) { // a title card in the empty top-left of the window, as on the other home page pictures
+    ctx.textAlign = "left";
+    ctx.font = "800 52px Rubik, sans-serif";
+    var bw = Math.max(470, ctx.measureText("Houseplant Havoc").width + 64);
+    ctx.fillStyle = "#000"; ctx.fillRect(46, 46, bw, 160);
+    ctx.fillStyle = "#FAF7F0"; ctx.fillRect(36, 36, bw, 160); ctx.lineWidth = 4; ctx.strokeRect(38, 38, bw - 4, 156);
+    ctx.fillStyle = "#1E2328"; ctx.fillText("Houseplant Havoc", 66, 102);
+    ctx.font = "500 25px Rubik, sans-serif"; ctx.fillText("Nobody dies while you're away.", 68, 144); ctx.fillText("They just get dramatic.", 68, 176);
+    return;
+  }
   ctx.fillStyle = "#000"; ctx.fillRect(0, 537, 1200, 3);
   ctx.fillStyle = "#EFE7D3"; ctx.fillRect(0, 540, 1200, 90);
   ctx.textAlign = "left"; ctx.fillStyle = "#000"; ctx.font = "800 44px Rubik, sans-serif"; ctx.fillText("Houseplant Havoc", 32, 598);
