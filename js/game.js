@@ -227,22 +227,14 @@
     if (world.unlocked.hook) S.drawHook(ctx, L, sway8);
     drawDecor(t);
 
-    // empty-spot hints while dragging a plant
+    // free spots while moving a plant (dragging it, or the panel's Move button): an empty dashed pot and an
+    // arrow, nothing that looks like a plant. The spot picked with keys or a controller (or under a drag) is pink.
     if (drag && drag.kind === "plant" && drag.moved) {
-      Sim.spotsOpen(world).forEach(function (sp) {
-        var q = spotXY(sp), s = sizeAt(sp);
-        ctx.beginPath(); ctx.ellipse(q.x, q.y - 2, s * 0.3, s * 0.06, 0, 0, 7);
-        R.tone(ctx, sp === drag.target ? INK.pink : INK.blue, sp === drag.target ? 0.7 : 0.35, 4, 0.9);
-      });
+      Sim.spotsOpen(world).forEach(function (sp) { var P0 = plantById(drag.id); if (!P0 || sp !== P0.spot) spotMarker(sp, sp === drag.target, t); });
     }
-
-    // move mode (keyboard, controller or the panel's Move button): show where it can go
     if (moveMode) {
-      Sim.spotsOpen(world).forEach(function (sp) {
-        var q = spotXY(sp), s = L.u * q.s;
-        ctx.beginPath(); ctx.ellipse(q.x, q.y - 2, s * 0.34, s * 0.07, 0, 0, 7);
-        R.tone(ctx, sp === moveMode.target ? INK.pink : INK.blue, sp === moveMode.target ? 0.8 : 0.35, 4, 0.9);
-      });
+      var Pm = plantById(moveMode.id);
+      Sim.spotsOpen(world).forEach(function (sp) { if (!Pm || sp !== Pm.spot) spotMarker(sp, navMode() && sp === moveMode.target, t); });
     }
 
     // draw back rows first
@@ -251,7 +243,11 @@
       if (drag && drag.kind === "plant" && drag.id === Pl.id && drag.moved) return;
       var q = spotXY(Pl.spot), s = sizeAt(Pl.spot);
       var x = q.x + (Pl.spot === 8 ? sway8 : 0);
-      if (moveMode && moveMode.id === Pl.id) { var tq = spotXY(moveMode.target); ctx.save(); ctx.globalAlpha = 0.45; drawPlantAt(Pl, tq.x, tq.y, L.u * tq.s, t, now); ctx.restore(); }
+      var lift = 0;
+      if (moveMode && moveMode.id === Pl.id) { // picked up: it lifts a little off its spot, with a shadow under it
+        lift = s * (0.07 + (reduceMotion() ? 0 : Math.sin(t * 3) * 0.015));
+        ctx.beginPath(); ctx.ellipse(x, q.y - 1, s * 0.3, s * 0.06, 0, 0, 7); R.ink(ctx, INK.blue, 0.3);
+      }
       if (can.held && Pl.id === can.target && !(navMode() && Pl.id === selected)) {
         ctx.beginPath(); ctx.ellipse(x, q.y - 2, s * 0.36, s * 0.07, 0, 0, 7); R.tone(ctx, INK.blue, 0.7, 4, 1);
       }
@@ -259,13 +255,15 @@
         ctx.beginPath(); ctx.ellipse(x, q.y - 2, s * 0.36, s * 0.07, 0, 0, 7);
         R.tone(ctx, INK.pink, 0.6, 4, 1);
       }
-      drawPlantAt(Pl, x, q.y, s, t, now);
+      drawPlantAt(Pl, x, q.y - lift, s, t, now);
       if (hasNote(Pl, now)) drawNote(x + s * 0.28, (Pl._top || q.y - s) + s * 0.05, s, t, Pl.seed);
     });
     if (drag && drag.kind === "plant" && drag.moved) {
       var Pd = plantById(drag.id);
       if (Pd) drawPlantAt(Pd, drag.x, drag.y + sizeAt(Pd.spot) * 0.3, L.u, t, now);
     }
+
+    drawSwapBadges();
 
     // effects (falling drops, leaves, sparkles)
     fx = fx.filter(function (f) { return t - f.t0 < f.life; });
@@ -322,6 +320,39 @@
     // night: the room dims a little; the print stays readable
     if (phase === "night") { R.rect(ctx, 0, 0, L.W, L.H); R.ink(ctx, INK.blue, 0.12); }
     R.grainOver(ctx, L.W, L.H);
+  }
+  function spotMarker(sp, hot, t) {
+    var q = spotXY(sp), s = L.u * q.s, ink = hot ? INK.pink : INK.blue, a = hot ? 0.95 : 0.7;
+    if (Sim.at(world, sp)) { swapBadge(q, s, hot, ink, a); return; }
+    var w = s * 0.44, h = s * 0.34, y = q.y, lw = Math.max(2.5, s * 0.024);
+    ctx.save();
+    ctx.setLineDash([s * 0.05, s * 0.035]);
+    ctx.beginPath(); // an empty pot, outlined
+    ctx.moveTo(q.x - w / 2, y - h); ctx.lineTo(q.x + w / 2, y - h); ctx.lineTo(q.x + w * 0.38, y); ctx.lineTo(q.x - w * 0.38, y); ctx.closePath();
+    R.paper(ctx, 0.85); R.ink(ctx, ink, hot ? 0.25 : 0.15);
+    R.inkStroke(ctx, ink, lw, 0.95);
+    ctx.restore();
+    var bob = reduceMotion() ? 0 : Math.sin(t * 4 + sp) * s * 0.03, ay = y - h - s * 0.1 + bob, aw = s * (hot ? 0.2 : 0.16);
+    ctx.beginPath(); // a down arrow over it
+    ctx.moveTo(q.x - aw * 0.3, ay - aw * 1.3); ctx.lineTo(q.x + aw * 0.3, ay - aw * 1.3); ctx.lineTo(q.x + aw * 0.3, ay - aw * 0.6);
+    ctx.lineTo(q.x + aw * 0.7, ay - aw * 0.6); ctx.lineTo(q.x, ay); ctx.lineTo(q.x - aw * 0.7, ay - aw * 0.6); ctx.lineTo(q.x - aw * 0.3, ay - aw * 0.6); ctx.closePath();
+    R.paper(ctx); R.ink(ctx, ink, 0.9);
+  }
+  // a taken spot: moving there swaps the two plants. A round badge with two arrows, at the pot.
+  var swapLater = [];
+  function swapBadge(q, s, hot, ink, a) { swapLater.push([q, s, hot, ink, a]); }
+  function drawSwapBadges() {
+    swapLater.forEach(function (b) {
+      var q = b[0], s = b[1], r = s * (b[2] ? 0.12 : 0.095), x = q.x, y = q.y - s * 0.12;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, 7); R.paper(ctx); R.inkStroke(ctx, b[3], Math.max(2, s * 0.016), b[4]);
+      ctx.beginPath(); // upper arrow pointing right, lower arrow pointing left
+      ctx.moveTo(x - r * 0.5, y - r * 0.25); ctx.lineTo(x + r * 0.5, y - r * 0.25);
+      ctx.moveTo(x + r * 0.5, y + r * 0.25); ctx.lineTo(x - r * 0.5, y + r * 0.25);
+      ctx.moveTo(x + r * 0.25, y - r * 0.5); ctx.lineTo(x + r * 0.5, y - r * 0.25); ctx.lineTo(x + r * 0.25, y);
+      ctx.moveTo(x - r * 0.25, y); ctx.lineTo(x - r * 0.5, y + r * 0.25); ctx.lineTo(x - r * 0.25, y + r * 0.5);
+      R.inkStroke(ctx, b[3], Math.max(1.5, s * 0.014), b[4]);
+    });
+    swapLater.length = 0;
   }
   function rowZ(spot) { return spot === 8 ? 0 : spot >= 6 ? 1 : (L.portrait && (spot === 0 || spot === 5)) ? 3 : 2; }
 
@@ -744,7 +775,7 @@
     var open = Sim.spotsOpen(world).filter(function (sp) { return sp !== Pl.spot; });
     if (!open.length) { toast("There's nowhere else to put " + Pl.name + " right now."); return; }
     moveMode = { id: Pl.id, target: open[0] };
-    toast(navMode() ? "Choose a spot for " + Pl.name + ", then confirm. Back cancels." : "Tap a spot for " + Pl.name + ". (You can also drag plants.)", 4000);
+    toast(navMode() ? "Choose a spot for " + Pl.name + ", then confirm. Back cancels." : "Tap an empty spot to move " + Pl.name + " there, or another plant to swap. (You can also drag plants.)", 4000);
   }
   function finishMove() {
     var mm = moveMode; moveMode = null;
