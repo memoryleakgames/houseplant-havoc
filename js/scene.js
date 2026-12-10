@@ -1,6 +1,8 @@
 /* The apartment window: layout of the spots and the printed background.
- * Background is drawn in code. If Gemini paintings are added (art/bg-day.webp, bg-dusk.webp, bg-night.webp),
- * they replace the code-drawn wall and window; ART.sill says where the painted sill's front edge is. */
+ * The background is a Gemini painting by default (art/bg-day.webp sideways, art/bg-day-tall.webp upright), with the
+ * code-drawn window as the fallback and the #drawn look; ART says where each painting's sill and window are. */
+
+
 (function () {
   var HH = (window.HH = window.HH || {});
   var R = HH.R, INK = R.INK;
@@ -10,28 +12,30 @@
   var SPOT_NAME = ["the dim corner of the sill", "the sill", "the sunny middle of the sill", "the sunny middle of the sill",
     "the sill", "the dim corner of the sill", "the window shelf", "the window shelf", "the hanging hook"];
 
-  // Optional painted backgrounds from Gemini (?look=painted, landscape only for now). All positions are fractions of
-  // the cropped image: where pots stand on the painted sill, the sill's back and front edges, and the window opening.
-  // Dusk and night tint the day picture unless their own paintings are listed.
-  var ART = { w: 1920, h: 1046, pot: 0.80, back: 0.777, front: 0.842, win: { x: 0.142, y: 0.065, w: 0.716, h: 0.707 },
-    wash: 0.3, files: {} };
-  var artImg = {};
-  function loadArt() {
-    Object.keys(ART.files).forEach(function (k) {
-      var im = new Image();
-      im.onload = function () { artImg[k] = im; S.dirty = true; if (S.onArt) S.onArt(); };
-      im.src = ART.files[k];
-    });
+  // Painted backgrounds from Gemini: one sideways, one upright. All positions are fractions of the cropped image:
+  // where pots stand on the painted sill, the sill's back and front edges, and the window opening (inside the casing).
+  // Dusk and night tint the day picture in code. Each picture loads the first time its orientation is needed.
+  var ART = {
+    wide: { src: "art/bg-day.webp", w: 1920, h: 1046, pot: 0.80, back: 0.777, front: 0.842, win: { x: 0.142, y: 0.065, w: 0.716, h: 0.707 } },
+    tall: { src: "art/bg-day-tall.webp", w: 1080, h: 1952, pot: 0.667, back: 0.656, front: 0.698, win: { x: 0.102, y: 0.053, w: 0.785, h: 0.603 } },
+    wash: 0.3
+  };
+  var artImg = {}, artAsked = {};
+  function wantArt(k) {
+    if (artAsked[k]) return;
+    artAsked[k] = true;
+    var im = new Image();
+    im.onload = function () { artImg[k] = im; S.dirty = true; if (S.onArt) S.onArt(); };
+    im.src = ART[k].src;
   }
 
   var S = { SPOT_LIGHT: SPOT_LIGHT, SPOT_NAME: SPOT_NAME, dirty: true, layout: null };
-  // Look switches. quiet: the background printed in one pale ink, so the plants stand out.
-  // halo: each plant gets a paper cut-out edge and a small shadow. Compare with ?look=old|quiet|halo|both.
-  var lookParam = (location.search.match(/look=(\w+)/) || [])[1] || "both";
-  if (/^#painted$/.test(location.hash)) lookParam = "painted"; // artifact links can carry a #name but not ?look=
-  S.look = { quiet: lookParam === "quiet" || lookParam === "both" || lookParam === "painted",
-    halo: lookParam === "halo" || lookParam === "both" || lookParam === "painted", painted: lookParam === "painted" };
-  if (S.look.painted) ART.files.day = "art/bg-day.webp";
+  // Look switches. painted (default): the Gemini window behind paper cut-out plants. drawn: the code-drawn window
+  // printed in one pale ink. Older looks for comparison: ?look=old|quiet|halo. Artifact links can carry #drawn.
+  var lookParam = (location.search.match(/look=(\w+)/) || [])[1] || (/^#drawn$/.test(location.hash) ? "drawn" : "painted");
+  if (lookParam === "both") lookParam = "drawn";
+  S.look = { quiet: lookParam === "quiet" || lookParam === "drawn" || lookParam === "painted",
+    halo: lookParam === "halo" || lookParam === "drawn" || lookParam === "painted", painted: lookParam === "painted" };
 
   // Time of day from the real clock.
   S.phase = function (date) {
@@ -62,7 +66,7 @@
       L.spots[8] = { x: L.win.x + L.win.w * 0.86, y: L.win.y + L.win.h * 0.42, s: 0.7, row: "hook" };
       L.floorY = H * 0.955;
       L.can = { x: Math.max(u * 0.6, W * 0.5 - span / 2 - u * 0.6), y: L.floorY + H * 0.01 };
-      if (S.look.painted && artImg.day) paintedLayout(L);
+      if (S.look.painted) { wantArt("wide"); if (artImg.wide) paintedLayout(L, ART.wide, artImg.wide); }
     } else {
       u = Math.min(W / 4.5, H * 0.13);
       L.u = u;
@@ -82,6 +86,7 @@
       L.spots[8] = { x: L.win.x + L.win.w * 0.8, y: L.win.y + L.win.h * 0.4, s: 0.7, row: "hook" };
       L.floorY = H * 0.955;
       L.can = { x: W * 0.16, y: L.floorY + H * 0.008 };
+      if (S.look.painted) { wantArt("tall"); if (artImg.tall) paintedLayout(L, ART.tall, artImg.tall); }
     }
     S.layout = L;
     S.dirty = true;
@@ -90,23 +95,30 @@
 
   // Fit the painting to cover the screen with its sill about where ours would be, then move the sill, window,
   // shelf, hook and spots onto the painted ones.
-  function paintedLayout(L) {
-    var W = L.W, H = L.H, sc = Math.max(W / ART.w, H / ART.h), dw = ART.w * sc, dh = ART.h * sc;
-    var dx = (W - dw) / 2, dy = H * 0.79 - ART.pot * dh;
+  function paintedLayout(L, A, img) {
+    var W = L.W, H = L.H, sc = Math.max(W / A.w, H / A.h), dw = A.w * sc, dh = A.h * sc;
+    var dx = (W - dw) / 2, dy = H * (L.portrait ? 0.64 : 0.79) - A.pot * dh;
     dy = Math.min(0, Math.max(H - dh, dy));
-    L.art = { x: dx, y: dy, w: dw, h: dh };
-    L.sillY = dy + ART.pot * dh;
-    L.sillTop = dy + ART.back * dh;
-    L.sillFront = dy + ART.front * dh;
-    L.win = { x: dx + ART.win.x * dw, y: dy + ART.win.y * dh, w: ART.win.w * dw, h: ART.win.h * dh };
-    var u = L.u, span = u * 6;
-    for (var i = 0; i < 6; i++) L.spots[i] = { x: W * 0.5 - span / 2 + u * (i + 0.5), y: L.sillY, s: 1, row: "sill" };
-    L.shelfY = L.win.y + L.win.h * 0.55;
+    L.art = { x: dx, y: dy, w: dw, h: dh, img: img };
+    L.sillY = dy + A.pot * dh;
+    L.sillTop = dy + A.back * dh;
+    L.sillFront = dy + A.front * dh;
+    L.win = { x: dx + A.win.x * dw, y: dy + A.win.y * dh, w: A.win.w * dw, h: A.win.h * dh };
+    var u = L.u, i;
+    if (!L.portrait) {
+      for (i = 0; i < 6; i++) L.spots[i] = { x: W * 0.5 - u * 3 + u * (i + 0.5), y: L.sillY, s: 1, row: "sill" };
+    } else {
+      var map = [1, 2, 3, 4];
+      for (i = 0; i < 4; i++) L.spots[map[i]] = { x: W * 0.5 - u * 2 + u * (i + 0.5), y: L.sillY, s: 1, row: "sill" };
+      L.standY = Math.max(L.sillFront + u * 1.25, H * 0.86);
+      L.spots[0] = { x: W * 0.5 - u * 1.2, y: L.standY, s: 1, row: "stand" };
+      L.spots[5] = { x: W * 0.5 + u * 1.2, y: L.standY, s: 1, row: "stand" };
+    }
+    L.shelfY = L.win.y + L.win.h * (L.portrait ? 0.58 : 0.55);
     L.spots[6] = { x: W * 0.5 - u * 0.75, y: L.shelfY, s: 0.72, row: "shelf" };
     L.spots[7] = { x: W * 0.5 + u * 0.75, y: L.shelfY, s: 0.72, row: "shelf" };
-    L.spots[8] = { x: L.win.x + L.win.w * 0.86, y: L.win.y + L.win.h * 0.42, s: 0.7, row: "hook" };
+    L.spots[8] = { x: L.win.x + L.win.w * (L.portrait ? 0.8 : 0.86), y: L.win.y + L.win.h * (L.portrait ? 0.4 : 0.42), s: 0.7, row: "hook" };
   }
-  S.artReady = function () { return !!(S.look.painted && artImg.day); };
 
   // ---------- code-drawn background ----------
   var SKY = {
@@ -259,8 +271,13 @@
     R.rect(ctx, x0, L.sillY, x1 - x0, L.sillFront - L.sillY); R.paper(ctx);
     R.rect(ctx, x0, L.sillY, x1 - x0, L.sillFront - L.sillY); R.ink(ctx, INK.pink, 0.18);
     R.rect(ctx, x0, L.sillFront - 3, x1 - x0, 3); R.ink(ctx, INK.blue, 0.35);
-    // portrait: a little plant stand in front of the radiator
-    if (L.portrait) {
+    if (L.portrait) drawStand(ctx, L);
+  }
+
+  // Portrait: a little plant stand in front of the radiator.
+  function drawStand(ctx, L) {
+    var W = L.W, q = S.look.quiet;
+    {
       var sy = L.standY, sw = L.u * 3.6;
       R.rect(ctx, W * 0.5 - sw / 2, sy, sw, L.H * 0.018); R.ink(ctx, INK.yellow, q ? 0.45 : 0.7); R.ink(ctx, INK.pink, q ? 0.2 : 0.35);
       ctx.beginPath();
@@ -311,7 +328,7 @@
 
   var bgCanvas = null, bgKey = "";
   S.background = function (L, phase, dpr) {
-    var key = L.W + "x" + L.H + "|" + phase + "|" + dpr + "|" + Object.keys(artImg).join(",");
+    var key = L.W + "x" + L.H + "|" + phase + "|" + dpr + "|" + (L.art ? L.art.img.src : "");
     if (bgCanvas && key === bgKey && !S.dirty) return bgCanvas;
     S.dirty = false;
     bgKey = key;
@@ -320,17 +337,18 @@
     bgCanvas.height = Math.round(L.H * dpr);
     var ctx = bgCanvas.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    var img = L.art ? (artImg[phase] || artImg.day) : null;
+    var img = L.art ? L.art.img : null;
     if (img) {
       var A = L.art;
       R.rect(ctx, 0, 0, L.W, L.H); R.paper(ctx);
       ctx.drawImage(img, A.x, A.y, A.w, A.h);
       // a paper wash so the painting sits back like an underprint and the plants stay in front
       if (ART.wash) { ctx.save(); ctx.globalAlpha = ART.wash; R.rect(ctx, 0, 0, L.W, L.H); ctx.fillStyle = INK.paper; ctx.fill(); ctx.restore(); }
-      if (!artImg[phase] && phase !== "day") {
+      if (phase !== "day") {
         var tint = { dawn: [INK.pink, 0.12], dusk: [INK.pink, 0.25], night: [INK.blue, 0.5] }[phase];
         R.rect(ctx, 0, 0, L.W, L.H); R.ink(ctx, tint[0], tint[1]);
       }
+      if (L.portrait) drawStand(ctx, L);
       drawFloor(ctx, L);
     } else {
       drawWall(ctx, L, phase);
@@ -353,6 +371,5 @@
     R.tone(ctx, INK.yellow, 0.55, Math.max(4, L.u * 0.04), a);
   };
 
-  loadArt();
   HH.S = S;
 })();

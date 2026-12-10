@@ -73,19 +73,21 @@ or pushing). Not yet checked on a real phone. Not on the home page.
   - Tested in the browser at 800x450 and 700x260: trim, split (fern and starter), naming, save and reload, tired leaves
     accruing over 120 hours away. Not tested on a phone.
 
-- Dec 10, 2026: first Gemini background, behind a look switch (`?look=painted`, or `#painted` on the playtest
-  link). Made in the owner's Gemini (Chrome) from the prompt below, with two extra asks: keep it pale like an
-  underprint, and a wider window (two sashes in one frame) with a full-width sill. Gemini kept its inked outlines
-  even when asked for flat riso shapes; we're judging it in-game before pushing for flatter.
-  - `art/bg-day.webp`: the second picture, cropped of its paper border, 1920x1046, about 540 KB. The source
-    download stays out of the repo (Downloads, `Gemini_Generated_Image_zgv9ee...jpeg`).
-  - `ART` in `js/scene.js` holds the painted sill (pots at 0.80 of the height, back edge 0.777, front 0.842) and the
-    window opening. `paintedLayout` covers the screen with the picture, puts its sill where ours would be, and moves
-    the spots, shelf and hook onto it. A paper wash (0.3) pushes it back; dusk and night tint it in code. The
-    floor strip is still drawn over it.
-  - Landscape only: upright phones keep the drawn background (the painting's sill sits too low for the portrait
-    layout with its plant stand). Rotating switches between them.
-  - Tested at 800x450, 700x260 and 1280x720 (day and night) and 390x844 (falls back). Not seen on a phone yet.
+- Dec 10, 2026: **Gemini backgrounds, now the default look.** Made in the owner's Gemini (Chrome, chat "Risograph
+  Apartment Print") from the prompt below, with extra asks: keep it pale like an underprint; a wide double window
+  with a full-width sill (sideways); then "the same apartment as a tall 9:16 picture" with the sill about 62% down
+  (upright). Gemini kept its inked outlines even when asked for flat riso shapes; owner and I judged it in-game and
+  went with it.
+  - `art/bg-day.webp` (sideways, 1920x1046, ~540 KB) and `art/bg-day-tall.webp` (upright, 1080x1952, ~570 KB),
+    each cropped of its paper border. Each loads the first time its orientation is needed. Source downloads stay
+    out of the repo (Downloads, `Gemini_Generated_Image_zgv9ee...` and `..._gnnirk...`).
+  - `ART.wide` / `ART.tall` in `js/scene.js` hold each painting's sill (where pots stand, back and front edges) and
+    window opening. `paintedLayout` covers the screen with the picture, puts its sill near where ours would be,
+    and moves the spots, shelf, hook and (upright) plant stand onto it. A paper wash (0.3) pushes it back; dawn,
+    dusk and night tint it in code. The floor strip and the upright plant stand are still drawn over it.
+  - Looks: default `painted`; `?look=drawn` or `#drawn` (playtest link) for the code-drawn window, which is also what
+    shows until a painting loads. Older comparisons: `?look=old|quiet|halo`.
+  - Tested at 800x450, 700x260, 1280x720 and 390x844, day and night, plus rotating. Not seen on a phone yet.
 
 ## Next / open
 
