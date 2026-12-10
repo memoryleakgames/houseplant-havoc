@@ -23,12 +23,12 @@
     starter: { likes: [], hates: [] }
   };
   var WHY_HATE = {
-    fiddle: { monstera: "{other} posts every new leaf. {name} can't compete like this.", starter: "{name} can smell {other} from here. Everyone can." },
-    fern: { snake: "{other} is so smug about not needing water.", succulent: "{other} keeps calling {name} \"damp.\"" },
-    snake: { fern: "{other} has been doing a one-plant show all morning." },
+    fiddle: { monstera: "{other} posts every [damn] leaf. {name} can't compete like this.", starter: "{name} can smell {other} from here. Everyone can [fucking] smell {other}." },
+    fern: { snake: "{other} is so [goddamn] smug about not needing water.", succulent: "{other} keeps calling {name} \"damp.\"" },
+    snake: { fern: "{other} has been doing a one-plant show since 6 a.m. Since 6 [fucking] a.m." },
     succulent: { fern: "{other} is humid. {name} can feel it.", calathea: "{other} needs filtered water. {name} needs boundaries." },
-    monstera: { spider: "{other}'s babies keep getting into {name}'s photos." },
-    calathea: { starter: "{other} is bubbling. Loudly.", spider: "{other}'s babies are teething." }
+    monstera: { spider: "{other}'s babies keep photobombing {name}. Every [damn] post." },
+    calathea: { starter: "{other} is bubbling. Loudly. On [fucking] purpose.", spider: "{other}'s babies are teething." }
   };
   var LIKE_LINES = ["{name} feels calmer next to {other}.", "{name} and {other} are basically a podcast now.", "{name} likes the company. Mostly {other}'s."];
 
@@ -116,11 +116,11 @@
     var said = {};
     g.filter(function (x) { return x.issue; }).slice(0, 3).forEach(function (x) {
       var n = x.P.name;
-      if (x.issue === "dry") lines.push(n + " spent the party face-down on the sill. Very method.");
+      if (x.issue === "dry") lines.push(n + " spent the party face-down on the sill, yelling \"I'm [fucking] fine\" at anyone who asked.");
       else if (x.issue === "wet") lines.push(n + " was visibly soggy and told " + guest().toLowerCase() + " all about it.");
       else if (x.issue === "light") lines.push(n + " leaned toward the window all night like it owed them money.");
       else if (x.issue === "lean") lines.push(guest() + " asked why " + n + " was lying down. " + n + " said it was a choice.");
-      else if (x.issue === "feud") { var o = x.soc.hates[0]; if (!said[o.id]) lines.push(n + " and " + o.name + " didn't speak all night. Guests took sides."); said[x.P.id] = 1; }
+      else if (x.issue === "feud") { var o = x.soc.hates[0]; if (!said[o.id]) lines.push(n + " and " + o.name + " didn't speak all night, except once, and it was \"go to [hell].\" Guests took sides."); said[x.P.id] = 1; }
     });
     var happy = g.filter(function (x) { return !x.issue; });
     if (happy.length >= 3) lines.push(guest() + " said the windowsill \"has a really good energy.\" " + happy.length + " plants agreed.");

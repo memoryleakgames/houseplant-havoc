@@ -130,6 +130,17 @@ or pushing). Not yet checked on a real phone. Not on the home page.
   - Tested in the browser: a full week by script (gifts, rooting, feuds, party), the party screen, switching back
     to the real-time save, title at 700x260, upright phone HUD. Not played by hand start to finish yet; balance
     (stars, how often plants hit their pot size) is a first guess.
+- Dec 10, 2026: **Louder plants, and the salty-plants cheat** (owner: over-the-top anthropomorphism; uncensoring
+  as a cheat "is funny"). Every plant's lines were rewritten bigger and in character: the pothos swears and
+  apologizes, the fig catastrophizes in caps, the fern swears grandly, the snake plant barely swears but lands it,
+  the succulent is serene about it, the calathea writes one perfect swear per note, the starter only burps.
+  - Swears are written in the text as `[word]` (`js/words.js`, `js/week.js`). `W.salt()` prints them as comic
+    grawlix (#@$%!) by default, or as the real word with the cheat on. Only a fixed word list counts. Every
+    toast, letter and plant quote passes through it.
+  - The cheat: up, up, down, down, left, right, left, right, B, A on a keyboard or a controller, anywhere. On
+    touch, tap the game's name on the title screen five times for a code pad. Entering it again turns it off;
+    after the first unlock, Settings has a "Salty plants" switch. Stored in `ml.hh.salty`. How to play hints at it.
+  - Mild to medium words only, always aimed at the plant's situation or each other, never at the player.
 
 ## Next / open
 

@@ -96,6 +96,7 @@
     <li><b>Water:</b> tap the watering can to pick it up, tap a thirsty plant to aim, then hold <i>Hold to pour</i>. The bar shows how wet the soil is; the green band is enough. Too much is a mistake too.</li>
     <li><b>Light:</b> each spot gets different light. Move plants until they stop complaining.</li>
     <li><b>Care:</b> open a plant to repot it, turn it, take a cutting or check the soil.</li>
+    <li><b>Rumor has it</b> the plants answer to a very old cheat code. On a touchscreen, tap the game's name on the title screen five times.</li>
   </ul>
   <div id="htable"></div>
 </section>
@@ -105,6 +106,11 @@
   <div class="phead"><h2>Settings</h2><button id="sclose" type="button" class="x" aria-label="Close" data-ml-back>×</button></div>
   <p class="fine">These settings are shared by every MemoryLeak game.</p>
   <div id="spanel"></div>
+  <div id="saltrow" hidden>
+    <h3>Cheats</h3>
+    <button id="saltbtn" type="button" class="btn" aria-pressed="false">Salty plants: off</button>
+    <p class="fine">Uncensors what the plants say. Mild to medium swearing, aimed at their situation, never at you.</p>
+  </div>
 </section>
 
 <!-- Care card -->
@@ -138,10 +144,24 @@
   <p id="jrec" class="fine"></p>
 </section>
 
+<!-- Cheat code pad (touch): tap the game's name on the title screen five times -->
+<section id="codepad" class="sheet" hidden aria-label="Enter a cheat">
+  <div class="phead"><h2>Enter a cheat</h2><button id="cpclose" type="button" class="x" aria-label="Close" data-ml-back>×</button></div>
+  <p id="codeshow" class="codeshow" aria-live="polite">…</p>
+  <div class="dpad">
+    <button type="button" class="btn" data-k="U" aria-label="Up">↑</button>
+    <button type="button" class="btn" data-k="L" aria-label="Left">←</button>
+    <button type="button" class="btn" data-k="R" aria-label="Right">→</button>
+    <button type="button" class="btn" data-k="D" aria-label="Down">↓</button>
+    <button type="button" class="btn" data-k="B">B</button>
+    <button type="button" class="btn go" data-k="A">A</button>
+  </div>
+</section>
+
 <!-- Title -->
 <section id="title" class="screen">
   <div class="card">
-    <h1>Houseplant Havoc</h1>
+    <h1 id="tname">Houseplant Havoc</h1>
     <p class="lede">Plants with feelings. Water them, find them good light, keep them from fighting. Nobody dies. They just get dramatic.</p>
     <div class="acts col">
       <button id="goweek" type="button" class="btn go" data-ml-default>Housewarming · 5 minutes</button>

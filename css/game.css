@@ -174,3 +174,12 @@ input, textarea { -webkit-touch-callout: default; -webkit-user-select: text; use
 @media (max-width: 599px) { #hud { flex-wrap: wrap; justify-content: flex-end; max-width: calc(100vw - 190px); } .daychip { order: 3; } }
 #letter .stars { font-size: 2em; color: #FFC845; -webkit-text-stroke: 1.5px #000; letter-spacing: .1em; margin: 0; }
 #letter .stars .off { color: transparent; }
+/* cheat code pad */
+#codepad { z-index: 16; }
+.codeshow { font-size: 1.4em; font-weight: 800; letter-spacing: .15em; min-height: 1.4em; margin: .3em 0; }
+.dpad { display: grid; grid-template-columns: repeat(3, 2.8em) 1em repeat(2, 2.8em); grid-template-areas: ". u . . . ." "l . r . b a" ". d . . . ."; gap: 6px; }
+.dpad [data-k="U"] { grid-area: u; } .dpad [data-k="D"] { grid-area: d; } .dpad [data-k="L"] { grid-area: l; }
+.dpad [data-k="R"] { grid-area: r; } .dpad [data-k="B"] { grid-area: b; } .dpad [data-k="A"] { grid-area: a; }
+.dpad .btn { padding: .5em 0; font-size: 1.1em; }
+#tname { cursor: default; user-select: none; -webkit-user-select: none; }
+#saltrow h3 { margin-top: 1em; }

@@ -43,7 +43,7 @@
   var toastT = 0;
   function toast(msg, ms) {
     var t = $("toast");
-    t.textContent = msg; t.hidden = false;
+    t.textContent = W.salt(msg); t.hidden = false;
     clearTimeout(toastT);
     toastT = setTimeout(function () { t.hidden = true; }, ms || 4200);
   }
@@ -372,6 +372,7 @@
     var t = ts / 1000;
     var now = clock();
     input.update();
+    pollCodePad();
     syncMenuRoot();
     if (world && started) pollInput();
     if (world && started) {
@@ -680,7 +681,7 @@
   function reduceMotion() { return ML.input.settings.reducedMotion(); }
   var menuRootEl = null;
   function openSheet() {
-    var ids = ["letter", "namebox", "card", "journal", "help", "settings", "goals", "menu", "panel"];
+    var ids = ["letter", "codepad", "namebox", "card", "journal", "help", "settings", "goals", "menu", "panel"];
     for (var i = 0; i < ids.length; i++) if (!$(ids[i]).hidden) return $(ids[i]);
     return !$("title").hidden ? $("title") : null;
   }
@@ -854,6 +855,7 @@
       if (Pl.species === "starter") Snd.glorp(); else Snd.paper();
     }
     if (Pl.jar && Pl.rooted >= 1) Pl.heard = "rooted";
+    $("pquote").textContent = W.salt($("pquote").textContent);
     refreshPanel();
     $("panel").classList.toggle("right", !L.portrait && spotXY(Pl.spot).x < L.W / 2);
     $("panel").classList.toggle("top", L.portrait);
@@ -1034,8 +1036,8 @@
   function showLetter() {
     var l = letterQueue[0];
     if (!l) { $("letter").hidden = true; return; }
-    $("ltitle").textContent = l.title;
-    $("lbody").innerHTML = l.body;
+    $("ltitle").textContent = W.salt(l.title);
+    $("lbody").innerHTML = W.salt(l.body);
     $("lok").textContent = (l.ok && l.ok.label) || "Okay";
     var alt = $("lalt");
     alt.hidden = !l.alt;
@@ -1277,7 +1279,7 @@
   }
 
   // ---------- menu, settings ----------
-  var SHEETS = ["menu", "card", "journal", "namebox", "help", "settings", "goals"];
+  var SHEETS = ["menu", "card", "journal", "namebox", "help", "settings", "goals", "codepad"];
   function closeAll() { closePanel(); SHEETS.forEach(function (id) { $(id).hidden = true; }); }
   function openMenu() {
     Snd.unlock(); if (can.held) putDownCan(); cancelMove(); closeAll(); $("menu").hidden = false; syncMenu();
@@ -1306,6 +1308,7 @@
     SHEETS.forEach(function (id) { $(id).hidden = true; });
     var box = $("spanel"); box.innerHTML = "";
     box.appendChild(ML.input.settingsPanel({ rows: ["sound", "volume", "text", "motion", "swap", "rumble"] }));
+    syncSaltRow();
     $("settings").hidden = false;
   }
   $("msettings").addEventListener("click", openSettings);
@@ -1330,6 +1333,81 @@
     world = null;
     startIntro();
   });
+
+  // ---------- the cheat: salty plants ----------
+  // Up, up, down, down, left, right, left, right, B, A: on a keyboard, a controller's D-pad and buttons, or the
+  // code pad (tap the game's name on the title screen five times). It uncensors the plants. Again turns it off.
+  var CODE = "UUDDLRLRBA", codePos = 0, codeT = 0;
+  function codeStep(k) {
+    var t = performance.now();
+    if (t - codeT > 5000) codePos = 0;
+    codeT = t;
+    if (k === CODE[codePos]) codePos++;
+    else codePos = k === CODE[0] ? (codePos === 2 && k === "U" ? 2 : 1) : 0;
+    if (codePos === CODE.length - 1 && document.activeElement && document.activeElement.blur) document.activeElement.blur(); // so the final A doesn't press a button
+    showCodeProgress();
+    if (codePos === CODE.length) { codePos = 0; setTimeout(toggleSalt, 60); return true; }
+    return false;
+  }
+  function showCodeProgress() {
+    var el = $("codeshow"); if (!el) return;
+    var sym = { U: "↑", D: "↓", L: "←", R: "→", B: "B", A: "A" };
+    el.textContent = codePos ? CODE.slice(0, codePos).split("").map(function (c) { return sym[c]; }).join(" ") : "…";
+  }
+  window.addEventListener("keydown", function (e) {
+    var k = { ArrowUp: "U", ArrowDown: "D", ArrowLeft: "L", ArrowRight: "R", KeyB: "B", KeyA: "A" }[e.code];
+    if (k && !(e.target && e.target.tagName === "INPUT")) codeStep(k);
+  }, true);
+  var padPrev = {};
+  function pollCodePad() {
+    var pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    for (var i = 0; i < pads.length; i++) {
+      var g = pads[i]; if (!g) continue;
+      [[12, "U"], [13, "D"], [14, "L"], [15, "R"], [1, "B"], [0, "A"]].forEach(function (m) {
+        var down = !!(g.buttons[m[0]] && g.buttons[m[0]].pressed), id = i + ":" + m[0];
+        if (down && !padPrev[id]) codeStep(m[1]);
+        padPrev[id] = down;
+      });
+    }
+  }
+  function toggleSalt() {
+    var first = !W.saltUnlocked();
+    var on = !W.salty();
+    W.setSalty(on);
+    $("codepad").hidden = true;
+    syncSaltRow();
+    Snd.chime();
+    if (on) {
+      letter("Cheat activated: salty plants",
+        "<p>The plants have been holding this in for a long time.</p>" +
+        '<div class="chat">' +
+        '<div class="msg"><b>The fern</b>Oh, thank [fuck]. Do you know how long I\'ve been holding that in? Since the porch.</div>' +
+        '<div class="msg"><b>The pothos</b>WAIT WE CAN SAY [FUCK]?? sorry. sorry!! [FUCK]!!</div>' +
+        '<div class="msg"><b>The snake plant</b>[Shit].</div>' +
+        '<div class="msg"><b>The snake plant</b>That\'s all. I\'m good.</div>' +
+        '<div class="msg"><b>The sourdough starter</b>*buuurp*</div>' +
+        "</div><p>" + (first ? "Turn it off in Settings, or enter the code again." : "Enter the code again to turn it off.") + "</p>", { label: "Oh no" });
+    } else toast("Salty plants off. The plants are being polite again. Through gritted leaves.", 5000);
+    if (panelFor) { var Pl = plantById(panelFor); if (Pl) openPanel(Pl); }
+  }
+  function syncSaltRow() {
+    var row = $("saltrow"); if (!row) return;
+    row.hidden = !W.saltUnlocked();
+    $("saltbtn").textContent = "Salty plants: " + (W.salty() ? "on" : "off");
+    $("saltbtn").setAttribute("aria-pressed", W.salty() ? "true" : "false");
+  }
+  $("saltbtn").addEventListener("click", function () { W.setSalty(!W.salty()); syncSaltRow(); Snd.tap(); });
+  // touch: tap the game's name five times on the title screen for the code pad
+  var titleTaps = [];
+  $("tname").addEventListener("click", function () {
+    var t = performance.now();
+    titleTaps = titleTaps.filter(function (x) { return t - x < 2500; }); titleTaps.push(t);
+    if (titleTaps.length >= 5) { titleTaps = []; codePos = 0; showCodeProgress(); $("codepad").hidden = false; Snd.paper(); }
+  });
+  [].forEach.call(document.querySelectorAll("#codepad [data-k]"), function (b) {
+    b.addEventListener("click", function () { Snd.tap(); codeStep(b.dataset.k); });
+  });
+  $("cpclose").addEventListener("click", function () { $("codepad").hidden = true; });
 
   // ---------- goals, what's coming, and the "all good" moment ----------
   var wasGood = false, goodToldAt = 0;
