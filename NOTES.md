@@ -19,13 +19,47 @@ or pushing). Not yet checked on a real phone. Not on the home page.
 - Tested in the in-app browser at 800x450, 1200x675, 390x844 portrait and 700x260: intro, watering, revive line,
   time away (2 h to 40 days), gifts, unlocks, potting a jar, repotting, cuttings with a full sill, care card round
   trip, storage scratch fields not saved. Only console errors: Cloudflare analytics refusing localhost.
+- Dec 9-10, 2026, owner feedback rounds:
+  - Look: foreground and background were hard to separate. The building across the street is now one pale ink
+    (`S.look.quiet`), and plants, and the can, are laid on as paper cut-outs with a white edge and a small shadow
+    (`cutout()` in game.js). Monstera splits are real holes. `?look=old|quiet|halo|both` compares (both is the default).
+  - The window shelf is a wood plank across the whole window, on cleats screwed into the casing. A floor strip
+    grounds the can and the plant stand.
+  - Watering: dragging the can watered whatever it passed and the stream went sideways. Now: tap the can to pick it
+    up, then press and hold on a plant. The can glides over the pot, tips, and pours straight down from the rose;
+    water starts only after 180 ms of holding, so a tap pours nothing. Tap the can or press Esc to put it down.
+- Dec 10, 2026, phone playtest (owner, private artifact https://claude.ai/artifact/QbC1Axt9pwgoJwiYDAF3z5):
+  - Holding on the canvas brought up iOS's long-press menu: fixed with -webkit-touch-callout/user-select none and
+    preventDefault on the canvas's touchstart/touchmove/contextmenu. Audio also unlocks on pointerup.
+  - Your finger hid the plant being watered. Now, on touch, tapping a plant only aims the can (it hovers over the
+    pot, blue ring), and a "Hold to pour on <name>" button pours. Its bar shows soil moisture, with a green
+    "enough" band and pink when soggy. It sits under the sill, or on the empty wall to the right when a sideways
+    phone has no room there. A mouse still holds on the plant itself; keyboard and controller hold confirm.
+    Turning the phone keeps the can in hand.
+- Dec 10, 2026: studio controls standard (CLAUDE.md "Controls, TV and two-player"). `js/input.js` is a copy of
+  `site/brand/input.js` v2 (site commit 644811e, not pushed yet), loaded locally. v2 counts a key tapped between
+  two frames as pressed (v1 dropped it).
+  - Arrows/WASD/stick/D-pad choose the can or a plant (pink ring). Confirm picks up or puts down the can, opens a
+    plant, or with the can held pours while held. Back (Esc, right button) puts the can down. Pause (Esc, P, Start)
+    opens the menu: Resume, How to play, Settings, care card, shelfie, journal, Quit to title, Start over.
+    H or Select opens How to play (controls table from the helper); M toggles sound.
+  - Plant panel has a Move button (spot picker: arrows or tap a spot, confirm, back cancels) so moving pots doesn't
+    need a drag. Dragging still works with mouse and touch.
+  - Settings are the shared panel (sound, volume, text size, motion, swap confirm and back, rumble) in `ml.settings`.
+    They replace HH's own `hh.muted` and `hh.text` keys. Text scales with `--ml-text-scale`; HUD and sheets keep
+    `--ml-safe` from the edges; the can moves inside the TV safe area. Reduced motion stops the can's hop.
+  - Tab hidden or window blurred stops any pour and saves (the plants live in real time, so there's nothing to freeze).
+  - Tested in the browser with real keys, dispatched keys and a simulated Xbox-layout pad: choosing, pick up, hold to
+    pour, Back, Esc order (can first, then menu), menu focus, help, mute, Move, Start menu, TV text, 700x260 title.
+    Not tested with a real controller or on a TV.
 
 ## Next / open
 
 - Owner: play it; paint the Gemini backgrounds (prompt below); then list them in `ART.files` in `js/scene.js` and
   set `ART.sill` to where the painted sill's front edge sits.
-- Real iPhone: run `test/storage.html` checks from the save doc; feel of dragging the can with a thumb.
-- Monstera splits read a bit like white stripes; worth another pass.
+- Real iPhone: run `test/storage.html` checks from the save doc; feel of pick-up-then-hold watering with a thumb.
+- Real controller and TV checks (laptop on HDMI first) once `input.js` is pushed with the site.
+- If `site/brand/input.js` changes before launch, re-copy it (the site's `tools/check_copies.py` compares copies).
 - Brand `home-screen-tip.js` text is generic; the save doc suggested "Add it to your Home Screen and your plants
   stay put." That needs a site change (an optional data attribute), so it's left for the launch.
 - Launch tasks (ask first): GitHub repo + Pages, home page card (1200x675 WebP), sitemap, studio CLAUDE.md line.

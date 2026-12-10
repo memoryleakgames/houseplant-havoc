@@ -311,16 +311,21 @@
       // the leaf hangs from the stem tip, so draw it pointing away
       ctx.rotate(Math.PI);
       leaf(ctx, 0, 0, 0, "heart", lsz, lsz * 1.05, { back: A.vague, a: A.ink });
-      // fenestrations: slits from the edge toward the midrib
+      // fenestrations: wedge-shaped cuts from the leaf edge in toward the midrib (real holes on a cut-out sheet)
       if (splits) {
         ctx.beginPath();
-        for (var k = 0; k < splits; k++) {
-          var yy = -lsz * (0.3 + k * 0.15);
-          ctx.moveTo(-lsz * 0.55, yy - lsz * 0.04); ctx.lineTo(-lsz * 0.12, yy + lsz * 0.05);
-          ctx.moveTo(lsz * 0.55, yy - lsz * 0.04); ctx.lineTo(lsz * 0.12, yy + lsz * 0.05);
+        for (var k = 0; k < Math.min(3, splits); k++) {
+          var yy = -lsz * (0.28 + k * 0.2), wd = lsz * 0.05;
+          for (var sd = -1; sd <= 1; sd += 2) {
+            ctx.moveTo(sd * lsz * 0.9, yy - wd * 1.6);
+            ctx.lineTo(sd * lsz * 0.14, yy + lsz * 0.07);
+            ctx.lineTo(sd * lsz * 0.9, yy + wd * 1.6);
+            ctx.closePath();
+          }
         }
-        R.paperStroke(ctx, Math.max(1.5, lsz * 0.06), 1);
-        if (g > 4.5) { ctx.beginPath(); ctx.ellipse(-lsz * 0.18, -lsz * 0.62, lsz * 0.04, lsz * 0.07, 0.3, 0, 7); ctx.ellipse(lsz * 0.18, -lsz * 0.62, lsz * 0.04, lsz * 0.07, -0.3, 0, 7); R.paper(ctx); }
+        if (g > 4.5) { ctx.moveTo(-lsz * 0.14, -lsz * 0.82); ctx.ellipse(-lsz * 0.2, -lsz * 0.82, lsz * 0.035, lsz * 0.06, 0.3, 0, 7); ctx.moveTo(lsz * 0.26, -lsz * 0.82); ctx.ellipse(lsz * 0.2, -lsz * 0.82, lsz * 0.035, lsz * 0.06, -0.3, 0, 7); }
+        if (A.holes) { ctx.save(); ctx.globalCompositeOperation = "destination-out"; ctx.fillStyle = "#000"; ctx.fill(); ctx.restore(); }
+        else R.paper(ctx);
       }
       ctx.restore();
       top = Math.min(top, ey - lsz * 0.6);
@@ -545,6 +550,7 @@
     opts = opts || {};
     var rnd = R.rng(P.seed);
     var A = anim(P, t, opts.night);
+    if (opts.cutout) { A.holes = true; A.ink *= 1.15; }
     var sp = P.species;
     var box = { x: x - s * 0.32, y: y - s * 0.6, w: s * 0.64, h: s * 0.6 };
 

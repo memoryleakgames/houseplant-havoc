@@ -1,9 +1,12 @@
-/* Synth sounds: soft pours, rustles, pops and chimes. Mute is kept in its own key (hh.muted). */
+/* Synth sounds: soft pours, rustles, pops and chimes. Sound on/off and volume come from the studio's shared
+   settings (ML.input.settings, key ml.settings), so they match every MemoryLeak game. */
 (function () {
   var HH = (window.HH = window.HH || {});
   var ac = null, master = null, pour = null;
-  var muted = false;
-  try { muted = localStorage.getItem("hh.muted") === "1"; } catch (e) {}
+  var SET = window.ML && ML.input && ML.input.settings;
+  var muted = SET ? !SET.get().sound : false;
+  function level() { return muted ? 0 : 0.6 * (SET ? SET.get().volume : 0.8); }
+  if (SET) SET.onChange(function (v) { muted = !v.sound; if (master) master.gain.value = level(); });
 
   function ctx() {
     if (!ac) {
@@ -11,7 +14,7 @@
       if (!AC) return null;
       ac = new AC();
       master = ac.createGain();
-      master.gain.value = muted ? 0 : 0.5;
+      master.gain.value = level();
       master.connect(ac.destination);
     }
     if (ac.state === "suspended") ac.resume();
@@ -48,9 +51,9 @@
     unlock: function () { ctx(); },
     get muted() { return muted; },
     setMuted: function (m) {
+      if (SET) { SET.set({ sound: !m }); return; }
       muted = !!m;
-      try { localStorage.setItem("hh.muted", muted ? "1" : "0"); } catch (e) {}
-      if (master) master.gain.value = muted ? 0 : 0.5;
+      if (master) master.gain.value = level();
     },
     pourStart: function () {
       var a = ctx(); if (!a || pour) return;

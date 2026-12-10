@@ -23,6 +23,10 @@
   }
 
   var S = { SPOT_LIGHT: SPOT_LIGHT, SPOT_NAME: SPOT_NAME, dirty: true, layout: null };
+  // Look switches. quiet: the background printed in one pale ink, so the plants stand out.
+  // halo: each plant gets a paper cut-out edge and a small shadow. Compare with ?look=old|quiet|halo|both.
+  var lookParam = (location.search.match(/look=(\w+)/) || [])[1] || "both";
+  S.look = { quiet: lookParam === "quiet" || lookParam === "both", halo: lookParam === "halo" || lookParam === "both" };
 
   // Time of day from the real clock.
   S.phase = function (date) {
@@ -51,8 +55,8 @@
       L.spots[6] = { x: W * 0.5 - u * 0.75, y: L.shelfY, s: 0.72, row: "shelf" };
       L.spots[7] = { x: W * 0.5 + u * 0.75, y: L.shelfY, s: 0.72, row: "shelf" };
       L.spots[8] = { x: L.win.x + L.win.w * 0.86, y: L.win.y + L.win.h * 0.42, s: 0.7, row: "hook" };
-      L.can = { x: Math.max(u * 0.55, W * 0.5 - span / 2 - u * 0.55), y: L.sillY + H * 0.16 };
-      if (L.can.x > W * 0.5 - span / 2 - u * 0.3) L.can.y = H * 0.94;
+      L.floorY = H * 0.955;
+      L.can = { x: Math.max(u * 0.6, W * 0.5 - span / 2 - u * 0.6), y: L.floorY + H * 0.01 };
     } else {
       u = Math.min(W / 4.5, H * 0.13);
       L.u = u;
@@ -70,7 +74,8 @@
       L.spots[6] = { x: W * 0.5 - u * 0.75, y: L.shelfY, s: 0.72, row: "shelf" };
       L.spots[7] = { x: W * 0.5 + u * 0.75, y: L.shelfY, s: 0.72, row: "shelf" };
       L.spots[8] = { x: L.win.x + L.win.w * 0.8, y: L.win.y + L.win.h * 0.4, s: 0.7, row: "hook" };
-      L.can = { x: W * 0.14, y: H * 0.95 };
+      L.floorY = H * 0.955;
+      L.can = { x: W * 0.16, y: L.floorY + H * 0.008 };
     }
     S.layout = L;
     S.dirty = true;
@@ -103,6 +108,7 @@
     }
     // Brick building across the street
     var bx = w.x + w.w * 0.08, by = w.y + w.h * 0.3, bw = w.w * 0.84, bh = w.h * 0.8;
+    if (S.look.quiet) { quietBuilding(ctx, L, phase, bx, by, bw, bh, rnd); ctx.restore(); return; }
     R.rect(ctx, bx, by, bw, bh);
     R.ink(ctx, INK.pink, phase === "night" ? 0.45 : 0.42);
     R.rect(ctx, bx, by, bw, bh);
@@ -149,6 +155,24 @@
     ctx.restore();
   }
 
+  // The building as a pale one-ink underprint: shapes only, no linework behind the plants.
+  function quietBuilding(ctx, L, phase, bx, by, bw, bh, rnd) {
+    var w = L.win, nite = phase === "night";
+    var ink = nite ? INK.blue : INK.blue, a = nite ? 0.3 : 0.14;
+    R.rect(ctx, bx, by, bw, bh); R.ink(ctx, ink, a);
+    R.rect(ctx, bx - w.w * 0.02, by - w.h * 0.03, bw + w.w * 0.04, w.h * 0.035); R.ink(ctx, ink, a * 0.8);
+    var tx = bx + bw * 0.72, ty = by - w.h * 0.18, tw = w.w * 0.09, th = w.h * 0.11;
+    ctx.beginPath(); ctx.rect(tx, ty, tw, th); ctx.moveTo(tx - tw * 0.08, ty); ctx.lineTo(tx + tw / 2, ty - th * 0.45); ctx.lineTo(tx + tw * 1.08, ty); ctx.closePath();
+    ctx.rect(tx + tw * 0.08, ty + th, tw * 0.08, by - ty - th); ctx.rect(tx + tw * 0.84, ty + th, tw * 0.08, by - ty - th);
+    R.ink(ctx, ink, a);
+    for (var r = 0; r < 4; r++) for (var c = 0; c < 5; c++) {
+      var wx = bx + bw * (0.07 + c * 0.19), wy = by + bh * (0.08 + r * 0.2), ww = bw * 0.1, wh = bh * 0.12;
+      var lit = nite ? rnd() < 0.55 : phase === "dusk" ? rnd() < 0.25 : false;
+      R.rect(ctx, wx, wy, ww, wh);
+      if (lit) R.ink(ctx, INK.yellow, 0.6); else R.paper(ctx, nite ? 0.25 : 0.5);
+    }
+  }
+
   function drawWindow(ctx, L, phase) {
     var w = L.win, fr = Math.max(8, w.w * 0.035);
     // casing (paper with a blue shadow edge)
@@ -169,8 +193,8 @@
 
   function drawWall(ctx, L, phase) {
     R.rect(ctx, 0, 0, L.W, L.H); R.paper(ctx);
-    R.rect(ctx, 0, 0, L.W, L.H); R.ink(ctx, INK.pink, 0.07);
-    R.rect(ctx, 0, 0, L.W, L.H); R.tone(ctx, INK.pink, 0.05, Math.max(6, L.u * 0.06), 0.7);
+    R.rect(ctx, 0, 0, L.W, L.H); R.ink(ctx, INK.pink, S.look.quiet ? 0.09 : 0.07);
+    if (!S.look.quiet) { R.rect(ctx, 0, 0, L.W, L.H); R.tone(ctx, INK.pink, 0.05, Math.max(6, L.u * 0.06), 0.7); }
     // a hairline crack, because it's a rental
     ctx.beginPath();
     var cx = L.W * 0.9, cy = L.H * 0.05;
@@ -179,20 +203,30 @@
     R.inkStroke(ctx, INK.blue, 1.5, 0.45);
   }
 
+  function drawFloor(ctx, L) {
+    var fy = L.floorY, W = L.W, H = L.H;
+    R.rect(ctx, 0, fy - L.u * 0.06, W, L.u * 0.06); R.paper(ctx); R.ink(ctx, INK.blue, 0.18);
+    R.rect(ctx, 0, fy, W, H - fy); R.paper(ctx); R.ink(ctx, INK.yellow, 0.6); R.ink(ctx, INK.pink, 0.3);
+    ctx.beginPath();
+    for (var x = -L.u * 0.4; x < W; x += L.u * 1.3) { ctx.moveTo(x, fy + 1); ctx.lineTo(x, H); }
+    R.inkStroke(ctx, INK.pink, 1, 0.4);
+  }
+
   function drawSill(ctx, L) {
     var W = L.W;
     var x0 = L.portrait ? 0 : L.win.x - L.u * 0.35, x1 = L.portrait ? W : L.win.x + L.win.w + L.u * 0.35;
     // radiator below the sill
     var ry = L.sillFront + L.H * 0.02, rh = L.H - ry;
     var rx = L.portrait ? W * 0.12 : W * 0.5 - L.u * 2.4, rw = L.portrait ? W * 0.76 : L.u * 4.8;
-    R.rect(ctx, rx, ry, rw, rh); R.ink(ctx, INK.blue, 0.22);
+    var q = S.look.quiet;
+    R.rect(ctx, rx, ry, rw, rh); R.ink(ctx, INK.blue, q ? 0.1 : 0.22);
     ctx.beginPath();
     var fins = Math.round(rw / (L.u * 0.22));
     for (var i = 0; i < fins; i++) ctx.rect(rx + rw * (i + 0.2) / fins, ry + rh * 0.08, rw * 0.5 / fins, rh * 0.86);
-    R.tone(ctx, INK.blue, 0.35, Math.max(3, L.u * 0.035), 0.9);
+    if (q) R.ink(ctx, INK.blue, 0.1); else R.tone(ctx, INK.blue, 0.35, Math.max(3, L.u * 0.035), 0.9);
     // shadow under the sill
     R.rect(ctx, x0 + L.u * 0.1, L.sillFront, x1 - x0 - L.u * 0.2, L.H * 0.03);
-    R.tone(ctx, INK.blue, 0.5, Math.max(3, L.u * 0.035), 0.9);
+    if (q) R.ink(ctx, INK.blue, 0.2); else R.tone(ctx, INK.blue, 0.5, Math.max(3, L.u * 0.035), 0.9);
     // sill top (depth) and front edge
     R.rect(ctx, x0, L.sillTop, x1 - x0, L.sillY - L.sillTop + 2); R.paper(ctx);
     R.rect(ctx, x0, L.sillTop, x1 - x0, L.sillY - L.sillTop + 2); R.ink(ctx, INK.yellow, 0.3);
@@ -202,21 +236,38 @@
     // portrait: a little plant stand in front of the radiator
     if (L.portrait) {
       var sy = L.standY, sw = L.u * 3.6;
-      R.rect(ctx, W * 0.5 - sw / 2, sy, sw, L.H * 0.018); R.ink(ctx, INK.yellow, 0.7); R.ink(ctx, INK.pink, 0.35);
+      R.rect(ctx, W * 0.5 - sw / 2, sy, sw, L.H * 0.018); R.ink(ctx, INK.yellow, q ? 0.45 : 0.7); R.ink(ctx, INK.pink, q ? 0.2 : 0.35);
       ctx.beginPath();
       ctx.rect(W * 0.5 - sw * 0.44, sy, L.u * 0.08, L.H - sy);
       ctx.rect(W * 0.5 + sw * 0.44 - L.u * 0.08, sy, L.u * 0.08, L.H - sy);
-      R.ink(ctx, INK.pink, 0.45); R.ink(ctx, INK.yellow, 0.6);
+      R.ink(ctx, INK.pink, q ? 0.25 : 0.45); R.ink(ctx, INK.yellow, q ? 0.4 : 0.6);
     }
   }
 
+  // The window shelf: a wood plank that spans the whole window opening, resting on cleats screwed into the
+  // casing on both sides, with its shadow on the glass. Pots stand on its top edge (L.shelfY).
   S.drawShelf = function (ctx, L) {
-    var y = L.shelfY, x0 = L.spots[6].x - L.u * 0.6, x1 = L.spots[7].x + L.u * 0.6;
-    R.rect(ctx, x0, y, x1 - x0, L.u * 0.07); R.paper(ctx); R.rect(ctx, x0, y, x1 - x0, L.u * 0.07); R.ink(ctx, INK.blue, 0.25);
+    var w = L.win, fr = Math.max(8, w.w * 0.035), y = L.shelfY;
+    var x0 = w.x - fr * 0.6, x1 = w.x + w.w + fr * 0.6, th = Math.max(6, L.u * 0.11);
+    // shadow on the glass under the plank
+    R.rect(ctx, w.x, y + th, w.w, th * 1.3); R.ink(ctx, INK.blue, 0.22);
+    // cleats on the casing
     ctx.beginPath();
-    ctx.moveTo(x0 + L.u * 0.1, y + L.u * 0.07); ctx.lineTo(x0 + L.u * 0.1, y + L.u * 0.25); ctx.lineTo(x0 + L.u * 0.28, y + L.u * 0.07);
-    ctx.moveTo(x1 - L.u * 0.1, y + L.u * 0.07); ctx.lineTo(x1 - L.u * 0.1, y + L.u * 0.25); ctx.lineTo(x1 - L.u * 0.28, y + L.u * 0.07);
-    R.inkStroke(ctx, INK.blue, Math.max(2, L.u * 0.025), 0.7);
+    ctx.rect(x0 - fr * 0.1, y + th * 0.6, fr * 0.9, th * 1.4);
+    ctx.rect(x1 - fr * 0.8, y + th * 0.6, fr * 0.9, th * 1.4);
+    R.paper(ctx); R.ink(ctx, INK.yellow, 0.55); R.ink(ctx, INK.pink, 0.35);
+    ctx.beginPath();
+    ctx.arc(x0 + fr * 0.35, y + th * 1.3, Math.max(1.2, th * 0.12), 0, 7);
+    ctx.arc(x1 - fr * 0.35, y + th * 1.3, Math.max(1.2, th * 0.12), 0, 7);
+    R.ink(ctx, INK.blue, 0.8);
+    // the plank: top face, then front edge
+    R.rect(ctx, x0, y - th * 0.35, x1 - x0, th * 0.4); R.paper(ctx); R.ink(ctx, INK.yellow, 0.55); R.ink(ctx, INK.pink, 0.15);
+    R.rect(ctx, x0, y, x1 - x0, th); R.paper(ctx); R.ink(ctx, INK.yellow, 0.75); R.ink(ctx, INK.pink, 0.4);
+    R.rect(ctx, x0, y + th - 2, x1 - x0, 2); R.ink(ctx, INK.blue, 0.35);
+    // wood grain
+    ctx.beginPath();
+    for (var k = 0; k < 3; k++) { var gx = x0 + (x1 - x0) * (0.15 + k * 0.3); ctx.moveTo(gx, y + th * 0.45); ctx.lineTo(gx + L.u * 0.5, y + th * 0.45); }
+    R.inkStroke(ctx, INK.pink, 1, 0.35);
   };
 
   // The hook's macrame cords; the pot hangs at spot 8.
@@ -260,6 +311,7 @@
       drawWall(ctx, L, phase);
       drawWindow(ctx, L, phase);
       drawSill(ctx, L);
+      drawFloor(ctx, L);
       var room = SKY[phase].room;
       if (room) { R.rect(ctx, 0, 0, L.W, L.H); R.ink(ctx, room[0], room[1]); }
     }

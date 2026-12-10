@@ -23,13 +23,20 @@
 <link rel="stylesheet" href="css/game.css">
 </head>
 <body>
-<canvas id="c" aria-label="Your windowsill. Tap a plant to see how it's doing. Drag the watering can over a pot and hold to water. Drag a plant to move it."></canvas>
+<canvas id="c" aria-label="Your windowsill. Tap a plant to see how it's doing. Tap the watering can to pick it up, tap a plant to aim, then hold the pour button to water it. Drag a plant to move it. With a keyboard or controller, use the arrows to choose and Enter or the bottom button to pick up, open or pour."></canvas>
 
 <div id="hud" hidden>
   <button id="menub" type="button" class="btn small">Menu</button>
 </div>
 
 <div id="toast" role="status" aria-live="polite" hidden></div>
+
+<!-- Hold to pour: shown while you're holding the can. Tap a plant to aim, then hold this, so your finger
+     isn't covering the plant you're watering. -->
+<button id="pour" type="button" class="btn go" tabindex="-1" hidden>
+  <span id="pourlab">Tap a plant to aim</span>
+  <span class="meter" aria-hidden="true"><i id="pourfill"></i><i class="enough"></i></span>
+</button>
 
 <!-- Plant panel -->
 <section id="panel" class="sheet" hidden aria-label="Plant">
@@ -38,7 +45,7 @@
       <button id="pname" type="button" class="pname" title="Rename"></button>
       <div id="pkind" class="pkind"></div>
     </div>
-    <button id="pclose" type="button" class="x" aria-label="Close">×</button>
+    <button id="pclose" type="button" class="x" aria-label="Close" data-ml-back>×</button>
   </div>
   <div id="pstatus" class="pstatus"></div>
   <p id="pquote" class="quote"></p>
@@ -50,7 +57,7 @@
   <label for="nameinput" id="namelabel">Name your plant</label>
   <input id="nameinput" type="text" maxlength="18" autocomplete="off" spellcheck="false">
   <div id="namechips" class="chips"></div>
-  <div class="acts"><button id="nameok" type="button" class="btn go">That's the one</button></div>
+  <div class="acts"><button id="nameok" type="button" class="btn go" data-ml-default>That's the one</button></div>
 </section>
 
 <!-- Welcome-back notes, gifts, intro -->
@@ -58,27 +65,48 @@
   <div class="paper">
     <h2 id="ltitle"></h2>
     <div id="lbody"></div>
-    <div class="acts"><button id="lok" type="button" class="btn go">Okay</button><button id="lalt" type="button" class="btn" hidden></button></div>
+    <div class="acts"><button id="lok" type="button" class="btn go" data-ml-default>Okay</button><button id="lalt" type="button" class="btn" hidden></button></div>
   </div>
 </section>
 
 <!-- Menu -->
 <section id="menu" class="sheet" hidden aria-label="Menu">
-  <div class="phead"><h2>Menu</h2><button id="mclose" type="button" class="x" aria-label="Close">×</button></div>
+  <div class="phead"><h2>Menu</h2><button id="mclose" type="button" class="x" aria-label="Close" data-ml-back>×</button></div>
   <div class="acts col">
+    <button id="mresume" type="button" class="btn go" data-ml-default>Resume</button>
+    <button id="mhelp" type="button" class="btn">How to play</button>
+    <button id="msettings" type="button" class="btn">Settings</button>
     <button id="mcard" type="button" class="btn">Care card (move to another device)</button>
     <button id="mshare" type="button" class="btn">Plant shelfie</button>
     <button id="mjournal" type="button" class="btn">Plant journal</button>
-    <button id="msound" type="button" class="btn" aria-pressed="true">Sound: on</button>
-    <button id="mtext" type="button" class="btn" aria-pressed="false">Bigger text: off</button>
+    <button id="mquit" type="button" class="btn">Quit to title</button>
     <button id="mreset" type="button" class="btn danger">Start over</button>
   </div>
   <p id="mstore" class="fine"></p>
 </section>
 
+<!-- How to play -->
+<section id="help" class="sheet wide" hidden aria-label="How to play">
+  <div class="phead"><h2>How to play</h2><button id="hclose" type="button" class="x" aria-label="Close" data-ml-back>×</button></div>
+  <p>Your plants grow in real time, even while you're away. Nobody dies. They just get dramatic and leave notes.</p>
+  <ul class="tips">
+    <li><b>Water:</b> tap the watering can to pick it up, tap a thirsty plant to aim, then hold <i>Hold to pour</i>. The bar shows how wet the soil is; the green band is enough. Too much is a mistake too.</li>
+    <li><b>Light:</b> each spot gets different light. Move plants until they stop complaining.</li>
+    <li><b>Care:</b> open a plant to repot it, turn it, take a cutting or check the soil.</li>
+  </ul>
+  <div id="htable"></div>
+</section>
+
+<!-- Settings -->
+<section id="settings" class="sheet wide" hidden aria-label="Settings">
+  <div class="phead"><h2>Settings</h2><button id="sclose" type="button" class="x" aria-label="Close" data-ml-back>×</button></div>
+  <p class="fine">These settings are shared by every MemoryLeak game.</p>
+  <div id="spanel"></div>
+</section>
+
 <!-- Care card -->
 <section id="card" class="sheet wide" hidden aria-label="Care card">
-  <div class="phead"><h2>Care card</h2><button id="cclose" type="button" class="x" aria-label="Close">×</button></div>
+  <div class="phead"><h2>Care card</h2><button id="cclose" type="button" class="x" aria-label="Close" data-ml-back>×</button></div>
   <p class="fine">Your plants' care instructions, written down just in case. It's your whole windowsill as one code: paste it into Houseplant Havoc on another phone or computer to bring everyone over.</p>
   <textarea id="ccode" readonly rows="4" aria-label="Your care card code"></textarea>
   <div class="acts"><button id="ccopy" type="button" class="btn go">Copy</button><button id="cfile" type="button" class="btn">Save as a file</button></div>
@@ -91,7 +119,7 @@
 
 <!-- Journal -->
 <section id="journal" class="sheet wide" hidden aria-label="Plant journal">
-  <div class="phead"><h2>Plant journal</h2><button id="jclose" type="button" class="x" aria-label="Close">×</button></div>
+  <div class="phead"><h2>Plant journal</h2><button id="jclose" type="button" class="x" aria-label="Close" data-ml-back>×</button></div>
   <ul id="jlist"></ul>
   <p id="jrec" class="fine"></p>
 </section>
@@ -102,7 +130,9 @@
     <h1>Houseplant Havoc</h1>
     <p class="lede">Your windowsill, in real time. Drop in, water whoever's thirsty, read the notes they left you. Nobody dies while you're away. They just get dramatic.</p>
     <div class="acts">
-      <button id="go" type="button" class="btn go">Go to the windowsill</button>
+      <button id="go" type="button" class="btn go" data-ml-default>Go to the windowsill</button>
+      <button id="thelp" type="button" class="btn">How to play</button>
+      <button id="tsettings" type="button" class="btn">Settings</button>
       <button id="havecard" type="button" class="btn">Have a care card?</button>
     </div>
     <p id="tnote" class="fine"></p>
@@ -110,6 +140,7 @@
 </section>
 
 <script src="js/save.js"></script>
+<script src="js/input.js"></script>
 <script src="js/riso.js"></script>
 <script src="js/scene.js"></script>
 <script src="js/plants.js"></script>

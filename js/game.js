@@ -14,9 +14,12 @@
   var selected = null;     // plant id with keyboard focus or open panel
   var panelFor = null;     // plant shown in the panel
   var drag = null;         // { kind: "can" | "plant", ... }
-  var can = { x: 0, y: 0, home: true, tilt: 0, pouring: null };
+  // The can: tap it to pick it up (held), then press and hold on a plant to pour. Tap it again to put it down.
+  // x/y glide toward tx/ty; tilt toward ttilt.
+  var can = { x: 0, y: 0, tx: 0, ty: 0, tilt: 0, ttilt: 0, home: true, held: false, pouring: null, aim: null, target: null };
+  var POUR_DELAY = 180; // ms of holding on a plant before water comes out (a quick tap pours nothing)
   var fx = [];             // short-lived effects
-  var lastFrame = 0, lastSave = 0, lastTick = 0;
+  var lastFrame = 0, lastSave = 0, lastTick = 0, lastDt = 0.016;
   var night = false, phase = "day";
 
   // ---------- saving ----------
@@ -44,7 +47,20 @@
     var w = window.innerWidth, h = window.innerHeight;
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     L = S.computeLayout(w, h);
-    can.home = true;
+    if (document.documentElement.classList.contains("ml-tv")) { // TV: keep the can inside the 5% safe area
+      var m = Math.min(w, h) * 0.05;
+      L.can.x = Math.max(L.can.x, m + L.u * 0.4); L.can.y = Math.min(L.can.y, h - m);
+    }
+    // the pour button goes under the sill when there's room; on short sideways screens it moves to the empty wall
+    // on the right, so it never covers the pots
+    var pb = $("pour"), safe = document.documentElement.classList.contains("ml-tv") ? Math.min(w, h) * 0.05 : 0;
+    var right = 0; L.spots.forEach(function (sp) { if (sp && sp.row === "sill") right = Math.max(right, sp.x + L.u * 0.55); });
+    var free = w - right - safe, under = h - L.sillFront - safe;
+    var side = !L.portrait && under < 76 && free >= 130;
+    pb.classList.toggle("side", side);
+    pb.style.width = side ? Math.min(240, free - 20) + "px" : "";
+    // turning the phone keeps the can in hand (it glides to its new spot); otherwise it snaps home
+    if (!can.held) { can.aim = null; can.home = true; can.x = can.tx = L.can.x; can.y = can.ty = L.can.y; can.tilt = can.ttilt = 0; }
   }
   window.addEventListener("resize", resize);
 
@@ -53,26 +69,38 @@
   function sizeAt(spot) { return L.u * L.spots[spot].s; }
 
   // ---------- drawing ----------
-  function drawCan(x, y, tilt, s) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(tilt);
-    var w = s * 0.42, h = s * 0.3;
-    // body
-    ctx.beginPath(); ctx.rect(-w / 2, -h, w, h); R.ink(ctx, INK.blue, 0.75);
-    ctx.beginPath(); ctx.rect(-w / 2, -h, w * 0.35, h); R.tone(ctx, INK.blue, 0.4, Math.max(3, s * 0.03), 0.8);
-    // spout
-    ctx.beginPath(); ctx.moveTo(w / 2 - 2, -h * 0.35); ctx.lineTo(w / 2 + s * 0.28, -h * 1.15); ctx.lineTo(w / 2 + s * 0.3, -h * 1.05); ctx.lineTo(w / 2 - 2, -h * 0.12); ctx.closePath();
-    R.ink(ctx, INK.blue, 0.8);
-    ctx.beginPath(); ctx.ellipse(w / 2 + s * 0.3, -h * 1.12, s * 0.035, s * 0.05, 0.6, 0, 7); R.ink(ctx, INK.blue, 0.9);
+  // The watering can: a chunky plastic can in warm yellow, so it reads as a thing you pick up.
+  function paintCan(g, s) {
+    var w = s * 0.46, h = s * 0.34;
+    // spout, then the rose on its tip
+    g.beginPath(); g.moveTo(w / 2 - 2, -h * 0.4); g.lineTo(w / 2 + s * 0.3, -h * 1.15); g.lineTo(w / 2 + s * 0.33, -h * 1.02); g.lineTo(w / 2 - 2, -h * 0.1); g.closePath();
+    R.ink(g, INK.yellow, 0.95); R.ink(g, INK.pink, 0.45);
+    g.beginPath(); g.ellipse(w / 2 + s * 0.33, -h * 1.12, s * 0.045, s * 0.065, 0.6, 0, 7); R.ink(g, INK.blue, 0.85);
     // handle
-    ctx.beginPath(); ctx.arc(-w * 0.1, -h, h * 0.55, Math.PI, 0);
-    R.inkStroke(ctx, INK.blue, Math.max(3, s * 0.04), 0.8);
-    // a pink label, because it was on sale
-    ctx.beginPath(); ctx.rect(-w * 0.1, -h * 0.7, w * 0.4, h * 0.35); R.ink(ctx, INK.pink, 0.7);
-    ctx.restore();
-    return { tipX: x + Math.cos(tilt) * (w / 2 + s * 0.3) - Math.sin(tilt) * (-h * 1.12), tipY: y + Math.sin(tilt) * (w / 2 + s * 0.3) + Math.cos(tilt) * (-h * 1.12) };
+    g.beginPath(); g.arc(-w * 0.05, -h, h * 0.6, Math.PI, 0);
+    R.inkStroke(g, INK.pink, Math.max(4, s * 0.06), 0.55); R.inkStroke(g, INK.yellow, Math.max(4, s * 0.06), 0.9);
+    // body with a darker side and a rim
+    g.beginPath(); g.moveTo(-w / 2, -h); g.lineTo(w / 2, -h); g.lineTo(w / 2 - w * 0.06, 0); g.lineTo(-w / 2 + w * 0.06, 0); g.closePath();
+    R.ink(g, INK.yellow, 0.95); R.ink(g, INK.pink, 0.4);
+    g.beginPath(); g.moveTo(-w / 2, -h); g.lineTo(-w * 0.18, -h); g.lineTo(-w * 0.22, 0); g.lineTo(-w / 2 + w * 0.06, 0); g.closePath();
+    R.ink(g, INK.pink, 0.35);
+    g.beginPath(); g.rect(-w / 2 - 1, -h - s * 0.02, w + 2, s * 0.04); R.ink(g, INK.pink, 0.6);
+    // a water-drop label, because it was on sale
+    g.beginPath(); var lx = w * 0.12, ly = -h * 0.5, d = h * 0.22;
+    g.moveTo(lx, ly - d); g.quadraticCurveTo(lx + d * 0.9, ly + d * 0.1, lx, ly + d * 0.6); g.quadraticCurveTo(lx - d * 0.9, ly + d * 0.1, lx, ly - d); g.closePath();
+    R.ink(g, INK.blue, 0.85);
   }
+  function drawCan(x, y, tilt, s, t) {
+    var w = s * 0.46, h = s * 0.34;
+    // at home and a plant is thirsty: a little hop so you notice it
+    var hop = 0;
+    if (can.home && !can.held && !drag && anyThirsty && !reduceMotion()) hop = Math.max(0, Math.sin(t * 5)) * (Math.sin(t * 0.9) > 0.6 ? s * 0.05 : 0);
+    cutout(function (g, cx, cy) {
+      g.translate(cx, cy); g.rotate(tilt); paintCan(g, s);
+    }, x, y - hop, s * 1.6, s * 1, s * 0.6, Math.max(1.5, s * 0.025));
+    return { tipX: x + Math.cos(tilt) * (w / 2 + s * 0.33) - Math.sin(tilt) * (-h * 1.12), tipY: y - hop + Math.sin(tilt) * (w / 2 + s * 0.33) + Math.cos(tilt) * (-h * 1.12) };
+  }
+  var anyThirsty = false;
 
   function drawBox(x, y, s, t) { // the delivery box (intro)
     var w = s * 0.62, h = s * 0.5, wob = Math.sin(t * 3) * 0.02;
@@ -115,7 +143,51 @@
     Pl.rootbound = Sim.isRootbound(Pl);
     Pl.hanging = Pl.spot === 8;
     if (Pl.boxed) { drawBox(x, y, s, t); Pl._box = { x: x - s * 0.35, y: y - s * 0.6, w: s * 0.7, h: s * 0.6 }; Pl._top = y - s * 0.6; return; }
-    P.draw(ctx, Pl, x, y, s, t, { night: night });
+    if (!S.look.halo) { P.draw(ctx, Pl, x, y, s, t, { night: night }); return; }
+    drawCutout(Pl, x, y, s, t);
+  }
+
+  // Paper cut-out: print the plant on its own sheet, then lay it on the scene with a paper edge and a small shadow,
+  // so it reads as foreground against the window.
+  var cut = { a: document.createElement("canvas"), p: document.createElement("canvas"), b: document.createElement("canvas") };
+  function tinted(dst, src, color, w, h) {
+    var g = dst.getContext("2d");
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, w, h);
+    g.drawImage(src, 0, 0);
+    g.globalCompositeOperation = "source-in"; g.fillStyle = color; g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = "source-over";
+  }
+  // Lay any drawing on the scene as a paper cut-out. paint(g, cx, cy) draws into an offscreen box ow wide,
+  // with the anchor (cx, cy) "up" from its top. Returns the box's offset on screen.
+  function cutout(paint, x, y, ow, up, down, r) {
+    var oh = up + down, pw = Math.ceil(ow * dpr), ph = Math.ceil(oh * dpr);
+    ["a", "p", "b"].forEach(function (k) { if (cut[k].width < pw || cut[k].height < ph) { cut[k].width = Math.max(cut[k].width, pw); cut[k].height = Math.max(cut[k].height, ph); } });
+    var W2 = cut.a.width, H2 = cut.a.height;
+    var g = cut.a.getContext("2d");
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W2, H2);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    paint(g, ow / 2, up);
+    tinted(cut.p, cut.a, INK.paper, W2, H2);
+    tinted(cut.b, cut.a, INK.blue, W2, H2);
+    var ox = x - ow / 2, oy = y - up;
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.globalCompositeOperation = "multiply"; ctx.globalAlpha = 0.22;
+    ctx.drawImage(cut.b, 0, 0, W2, H2, ox + r * 2.2, oy + r * 1.6, W2 / dpr, H2 / dpr);
+    ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+    for (var i = 0; i < 8; i++) {
+      var a = i / 8 * Math.PI * 2;
+      ctx.drawImage(cut.p, 0, 0, W2, H2, ox + Math.cos(a) * r, oy + Math.sin(a) * r, W2 / dpr, H2 / dpr);
+    }
+    ctx.drawImage(cut.a, 0, 0, W2, H2, ox, oy, W2 / dpr, H2 / dpr);
+    ctx.restore();
+    return { x: ox, y: oy };
+  }
+  function drawCutout(Pl, x, y, s, t) {
+    var o = cutout(function (g, cx, cy) { P.draw(g, Pl, cx, cy, s, t, { night: night, cutout: true }); },
+      x, y, s * 3.2, s * 2.9, s * 1.2, Math.max(1.5, s * 0.022));
+    if (Pl._box) { Pl._box.x += o.x; Pl._box.y += o.y; Pl._top += o.y; }
   }
 
   function render(t, now) {
@@ -138,12 +210,25 @@
       });
     }
 
+    // move mode (keyboard, controller or the panel's Move button): show where it can go
+    if (moveMode) {
+      Sim.spotsOpen(world).forEach(function (sp) {
+        var q = spotXY(sp), s = L.u * q.s;
+        ctx.beginPath(); ctx.ellipse(q.x, q.y - 2, s * 0.34, s * 0.07, 0, 0, 7);
+        R.tone(ctx, sp === moveMode.target ? INK.pink : INK.blue, sp === moveMode.target ? 0.8 : 0.35, 4, 0.9);
+      });
+    }
+
     // draw back rows first
     var order = world.plants.slice().sort(function (a, b) { return rowZ(a.spot) - rowZ(b.spot); });
     order.forEach(function (Pl) {
       if (drag && drag.kind === "plant" && drag.id === Pl.id && drag.moved) return;
       var q = spotXY(Pl.spot), s = sizeAt(Pl.spot);
       var x = q.x + (Pl.spot === 8 ? sway8 : 0);
+      if (moveMode && moveMode.id === Pl.id) { var tq = spotXY(moveMode.target); ctx.save(); ctx.globalAlpha = 0.45; drawPlantAt(Pl, tq.x, tq.y, L.u * tq.s, t, now); ctx.restore(); }
+      if (can.held && Pl.id === can.target && !(navMode() && Pl.id === selected)) {
+        ctx.beginPath(); ctx.ellipse(x, q.y - 2, s * 0.36, s * 0.07, 0, 0, 7); R.tone(ctx, INK.blue, 0.7, 4, 1);
+      }
       if (Pl.id === selected) {
         ctx.beginPath(); ctx.ellipse(x, q.y - 2, s * 0.36, s * 0.07, 0, 0, 7);
         R.tone(ctx, INK.pink, 0.6, 4, 1);
@@ -173,15 +258,38 @@
 
     // watering can
     var cs = L.u;
-    if (can.home) { can.x = L.can.x; can.y = L.can.y; }
-    var tip = drawCan(can.x, can.y, can.tilt, cs);
+    if (can.home && !can.held) { can.tx = L.can.x; can.ty = L.can.y; can.ttilt = 0; }
+    if (can.aim) { var pose = pourPose(plantById(can.aim)); if (pose) { can.tx = pose.x; can.ty = pose.y; can.ttilt = POUR_TILT; } }
+    else if (can.held && can.target) { // aimed: hovering over the pot, ready
+      var pose2 = pourPose(plantById(can.target));
+      if (pose2) { can.tx = pose2.x; can.ty = pose2.y - L.u * 0.1; can.ttilt = 0.12; } else can.target = null;
+    }
+    syncPour();
+    var kk = Math.min(1, (lastDt || 0.016) * 14);
+    can.x += (can.tx - can.x) * kk; can.y += (can.ty - can.y) * kk; can.tilt += (can.ttilt - can.tilt) * kk;
+    if (selected === "can" && navMode()) { // keyboard/controller focus on the can
+      ctx.beginPath(); ctx.ellipse(can.x + cs * 0.05, can.y - 2, cs * 0.4, cs * 0.08, 0, 0, 7); R.tone(ctx, INK.pink, 0.7, 4, 1);
+    }
+    if (can.held && !can.aim) { // where it came from, so it's clear it can go back
+      ctx.beginPath(); ctx.ellipse(L.can.x, L.can.y - 2, cs * 0.3, cs * 0.06, 0, 0, 7); R.ink(ctx, INK.blue, 0.18);
+    }
+    anyThirsty = world.plants.some(function (Pl) { return Pl.state === "dry"; });
+    var tip = drawCan(can.x, can.y, can.tilt, cs, t);
     if (can.pouring) {
       var Pp = plantById(can.pouring);
       if (Pp) {
-        var q2 = spotXY(Pp.spot), soilY = q2.y - P.potDims(Pp.pot, sizeAt(Pp.spot)).h * 0.95;
-        ctx.beginPath(); ctx.moveTo(tip.tipX, tip.tipY); ctx.quadraticCurveTo(tip.tipX + cs * 0.05, (tip.tipY + soilY) / 2, q2.x, soilY);
-        R.inkStroke(ctx, INK.blue, Math.max(2, cs * 0.025), 0.55);
-        if (Math.random() < 0.5) fx.push({ kind: "drop", x: q2.x + (Math.random() - 0.5) * cs * 0.1, y: soilY - cs * 0.05, vx: (Math.random() - 0.5) * 20, dist: cs * 0.05, t0: t, life: 0.35 });
+        // water falls from the spout's rose straight down onto the soil, in a few thin streams
+        var soilY = soilOf(Pp).y;
+        if (soilY > tip.tipY) {
+          ctx.beginPath();
+          for (var si = -1; si <= 1; si++) {
+            var wob = Math.sin(t * 20 + si * 2) * cs * 0.006;
+            ctx.moveTo(tip.tipX + si * cs * 0.018, tip.tipY + cs * 0.03);
+            ctx.lineTo(tip.tipX + si * cs * 0.035 + wob, soilY);
+          }
+          R.inkStroke(ctx, INK.blue, Math.max(1.5, cs * 0.014), 0.6);
+          if (Math.random() < 0.5) fx.push({ kind: "drop", x: tip.tipX + (Math.random() - 0.5) * cs * 0.12, y: soilY - cs * 0.03, vx: (Math.random() - 0.5) * 20, dist: cs * 0.04, t0: t, life: 0.3 });
+        }
       }
     }
 
@@ -200,6 +308,9 @@
   function update(ts) {
     var t = ts / 1000;
     var now = Date.now();
+    input.update();
+    syncMenuRoot();
+    if (world && started) pollInput();
     if (world && started) {
       var dt = lastTick ? (now - lastTick) / HOUR : 0;
       lastTick = now;
@@ -225,6 +336,7 @@
     var ph = S.phase(d);
     if (ph !== phase) { phase = ph; S.dirty = true; }
     night = d.getHours() >= 21 || d.getHours() < 6;
+    lastDt = lastFrame ? Math.max(0, Math.min(0.1, t - lastFrame)) : 0.016;
     render(t, now);
     lastFrame = t;
   }
@@ -267,9 +379,26 @@
     });
     return best;
   }
+  var POUR_TILT = 0.6;
+  // Where the soil is (top of the pot, center).
+  function soilOf(Pl) {
+    var q = spotXY(Pl.spot);
+    return { x: q.x, y: q.y - P.potDims(Pl.pot, sizeAt(Pl.spot)).h * 0.95 };
+  }
+  // Where the can sits to pour on Pl: tipped, with the rose right above the soil.
+  function pourPose(Pl) {
+    if (!Pl) return null;
+    var s = L.u, w = s * 0.46, h = s * 0.34, a = w / 2 + s * 0.33, b = -h * 1.12;
+    var c = Math.cos(POUR_TILT), n = Math.sin(POUR_TILT);
+    var dx = c * a - n * b, dy = n * a + c * b;
+    var soil = soilOf(Pl), gap = s * 0.32;
+    // keep the whole can on screen (the hanging pot is near the top)
+    return { x: Math.max(s * 0.45, soil.x - dx), y: Math.max(s * 0.55, soil.y - gap - dy) };
+  }
+  function canWater(Pl) { return Pl && !Pl.jar && !Pl.boxed; }
   function hitCan(x, y) {
-    var cx = can.x, cy = can.y - L.u * 0.15;
-    return Math.abs(x - cx) < L.u * 0.38 && Math.abs(y - cy) < L.u * 0.3;
+    var cx = can.x + L.u * 0.05, cy = can.y - L.u * 0.2;
+    return Math.abs(x - cx) < L.u * 0.45 && Math.abs(y - cy) < L.u * 0.36;
   }
   function plantUnderCan(x, y) {
     // the spout is to the upper right of the grab point; water lands on the pot below it
@@ -293,30 +422,103 @@
     return bd < L.u * 1.1 ? best : null;
   }
 
+  function pickUpCan() {
+    can.held = true; can.home = false; can.aim = null;
+    can.tx = can.x + L.u * 0.15; can.ty = can.y - L.u * 0.35; can.ttilt = 0.12;
+    closePanel(); Snd.tap();
+    if (!world.flags.canTip2) { world.flags.canTip2 = 1; toast(navMode() ? "Got the can. Choose a plant, then hold confirm to pour. Back puts it down." : "Got the can. Tap a plant to aim, then hold the pour button. Tap the can again to put it down.", 6000); }
+  }
+  // ---- the pour button ----
+  var pourBtn = $("pour"), pourHeld = false;
+  function syncPour() {
+    var show = started && can.held && !openSheet();
+    if (pourBtn.hidden === show) pourBtn.hidden = !show;
+    if (!show) { if (pourHeld) releasePour(); return; }
+    var Pl = plantById(can.target);
+    pourBtn.disabled = !Pl;
+    var lab = !Pl ? "Tap a plant to aim" : (pourHeld || can.pouring === Pl.id) ? "Pouring on " + Pl.name + "…" : "Hold to pour on " + Pl.name;
+    if ($("pourlab").textContent !== lab) $("pourlab").textContent = lab;
+    var m = Pl ? Pl.m : 0, f = $("pourfill");
+    f.style.width = Math.min(100, m / 1.25 * 100).toFixed(1) + "%";
+    f.classList.toggle("soggy", m > Sim.SOGGY);
+    pourBtn.classList.toggle("on", pourHeld || (!!Pl && can.pouring === Pl.id));
+  }
+  function releasePour() {
+    if (!pourHeld) return;
+    pourHeld = false; can.aim = null;
+    stopPour();
+  }
+  pourBtn.addEventListener("pointerdown", function (e) {
+    var Pl = plantById(can.target);
+    if (!can.held || !canWater(Pl)) return;
+    e.preventDefault();
+    try { pourBtn.setPointerCapture(e.pointerId); } catch (err) {}
+    Snd.unlock();
+    pourHeld = true; can.aim = Pl.id;
+    startPour(Pl);
+  });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (t) { pourBtn.addEventListener(t, releasePour); });
+  pourBtn.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  pourBtn.addEventListener("touchstart", function (e) { e.preventDefault(); }, { passive: false });
+
+  function putDownCan() {
+    stopPour();
+    can.held = false; can.home = true; can.aim = null; can.target = null;
+  }
+  function startPour(Pl) {
+    if (can.pouring === Pl.id) return;
+    can.pouring = Pl.id; Snd.pourStart();
+  }
+  function stopPour() {
+    if (drag && drag.timer) { clearTimeout(drag.timer); drag.timer = null; }
+    if (!can.pouring) return;
+    var Pl = plantById(can.pouring);
+    can.pouring = null; Snd.pourStop();
+    if (Pl) afterWatering(Pl);
+    save();
+  }
+
   cv.addEventListener("pointerdown", function (e) {
     if (!started || !world) return;
     Snd.unlock();
     var p = pos(e);
     try { cv.setPointerCapture(e.pointerId); } catch (err) {}
-    if (hitCan(p.x, p.y)) {
-      drag = { kind: "can", dx: can.x - p.x, dy: can.y - p.y };
-      can.home = false;
-      closePanel();
+    if (moveMode) {
+      var ms = nearestSpot(p.x, p.y);
+      if (ms != null) { moveMode.target = ms; finishMove(); } else cancelMove();
       return;
     }
+    if (hitCan(p.x, p.y) && !can.pouring) { drag = { kind: "cantap", sx: p.x, sy: p.y }; return; }
     var Pl = hitPlant(p.x, p.y);
+    if (can.held) {
+      if (canWater(Pl) && e.pointerType !== "mouse") {
+        // touch and pen: tapping a plant aims the can; the pour button below does the pouring,
+        // so your finger isn't covering the plant
+        can.target = Pl.id; Snd.tap();
+      } else if (canWater(Pl)) {
+        // mouse: hold on the plant itself (a cursor doesn't hide anything)
+        can.target = Pl.id; can.aim = Pl.id;
+        drag = { kind: "pour", id: Pl.id, t0: performance.now() };
+        drag.timer = setTimeout(function () { if (drag && drag.kind === "pour" && drag.id === Pl.id) startPour(Pl); }, POUR_DELAY);
+      } else if (Pl) {
+        toast(Pl.jar ? "Cuttings in jars don't need watering. They're living their best life." : "Open the box first.", 3000);
+      } else { can.aim = null; can.target = null; can.tx = p.x; can.ty = p.y + L.u * 0.2; can.ttilt = 0.12; }
+      return;
+    }
     if (Pl) drag = { kind: "plant", id: Pl.id, sx: p.x, sy: p.y, x: p.x, y: p.y, moved: false, target: null };
     else { closePanel(); selected = null; }
   });
+  // with a mouse, the held can follows the pointer (touch has no hover, so it waits where you last touched)
   cv.addEventListener("pointermove", function (e) {
-    if (!drag) return;
     var p = pos(e);
-    if (drag.kind === "can") {
-      can.x = p.x + drag.dx; can.y = p.y + drag.dy;
-      var Pl = plantUnderCan(can.x, can.y);
-      if (Pl && Pl.id !== can.pouring) { can.pouring = Pl.id; Snd.pourStart(); }
-      else if (!Pl && can.pouring) { can.pouring = null; Snd.pourStop(); }
-      can.tilt = can.pouring ? 0.55 : 0.1;
+    if (!drag) {
+      if (can.held && !can.aim && !can.target && e.pointerType === "mouse") { can.tx = p.x; can.ty = p.y + L.u * 0.2; can.ttilt = 0.12; }
+      return;
+    }
+    if (drag.kind === "pour") {
+      // slid off the plant: stop pouring
+      var Pl = hitPlant(p.x, p.y);
+      if (!Pl || Pl.id !== drag.id) { stopPour(); drag = null; can.aim = null; can.target = null; can.tx = p.x; can.ty = p.y + L.u * 0.2; can.ttilt = 0.12; }
     } else if (drag.kind === "plant") {
       drag.x = p.x; drag.y = p.y;
       if (!drag.moved && Math.hypot(p.x - drag.sx, p.y - drag.sy) > 12) {
@@ -328,17 +530,20 @@
   });
   function endDrag() {
     if (!drag) return;
-    var d = drag; drag = null;
-    if (d.kind === "can") {
-      if (can.pouring) {
-        var Pl = plantById(can.pouring);
-        Snd.pourStop();
-        can.pouring = null;
-        if (Pl) afterWatering(Pl);
-        save();
-      }
-      can.home = true; can.tilt = 0;
-    } else if (d.kind === "plant") {
+    var d = drag;
+    if (d.kind === "pour") {
+      var poured = !!can.pouring;
+      stopPour(); drag = null;
+      if (!poured && !world.flags.holdTip) { world.flags.holdTip = 1; toast("Keep holding to pour. Longer hold, more water.", 3500); }
+      // the can stays over that pot, tipped back up, ready for the next one
+      var pose = pourPose(plantById(d.id)); can.aim = null;
+      if (pose) { can.tx = pose.x; can.ty = pose.y - L.u * 0.1; }
+      can.ttilt = 0.12;
+      return;
+    }
+    drag = null;
+    if (d.kind === "cantap") { if (can.held) putDownCan(); else pickUpCan(); }
+    else if (d.kind === "plant") {
       var Pd = plantById(d.id);
       if (!Pd) return;
       if (d.moved) {
@@ -346,6 +551,13 @@
       } else tapPlant(Pd);
     }
   }
+  // iOS Safari: a held finger on the canvas otherwise brings up the long-press menu, the magnifier or a text
+  // selection. Cancelling the touch's default (pointer events still arrive) and the context menu stops all three.
+  cv.addEventListener("touchstart", function (e) { e.preventDefault(); }, { passive: false });
+  cv.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
+  cv.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  // iOS unlocks audio reliably on touchend/pointerup, so unlock there too
+  cv.addEventListener("pointerup", function () { Snd.unlock(); });
   cv.addEventListener("pointerup", endDrag);
   cv.addEventListener("pointercancel", endDrag);
 
@@ -376,34 +588,142 @@
     openPanel(Pl);
   }
 
-  // keyboard: arrows to pick a plant, Enter for its panel, W (hold) to water, Escape to close
-  var keyPour = null;
+  // ---------- keyboard and controller (studio input helper, js/input.js) ----------
+  // Arrows/WASD/stick/D-pad choose the can or a plant. Confirm picks up or puts down the can, opens a plant,
+  // or, with the can held, pours while held. Back puts the can down. Pause opens the menu.
+  var input = ML.input.create({
+    actions: {
+      choose: { keys: ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"], pad: [14, 15, 12, 13], label: "Choose the can or a plant", touch: "Tap it" },
+      confirm: { keys: ["Enter", "NumpadEnter", "Space"], pad: [0], label: "Pick up the can, open a plant, or hold to pour", touch: "Tap the can, tap a plant, then hold the pour button" },
+      back: { keys: ["Escape", "Backspace"], pad: [1], label: "Put the can down, or close", touch: "Tap the can again" },
+      pause: { keys: ["Escape", "KeyP"], pad: [9], label: "Menu", touch: "Tap Menu" },
+      help: { keys: ["KeyH", "Slash"], pad: [8], label: "How to play" },
+      mute: { keys: ["KeyM"], pad: [], label: "Sound on or off" },
+    },
+    onPause: function () { if (can.pouring) stopPour(); if (started) save(); },
+    onPauseKey: function () {
+      if (!started) return;
+      if (!$("menu").hidden) { $("menu").hidden = true; return; }
+      // Esc is also Back: with the can in hand or a move under way, it undoes that first
+      if (can.held && !can.pouring) { putDownCan(); input.update(); return; }
+      if (moveMode) { cancelMove(); input.update(); return; }
+      openMenu();
+    },
+    onMenuBack: function () { if (!$("letter").hidden) $("lok").click(); },
+  });
+  function navMode() { var d = input.device(); return d === "keyboard" || d === "pad"; }
+  function reduceMotion() { return ML.input.settings.reducedMotion(); }
+  var menuRootEl = null;
+  function openSheet() {
+    var ids = ["letter", "namebox", "card", "journal", "help", "settings", "menu", "panel"];
+    for (var i = 0; i < ids.length; i++) if (!$(ids[i]).hidden) return $(ids[i]);
+    return !$("title").hidden ? $("title") : null;
+  }
+  function syncMenuRoot() {
+    var el = openSheet();
+    if (el !== menuRootEl) { menuRootEl = el; input.menu(el); }
+  }
+  // Enter or Space on a menu with nothing focused (e.g. right after a mouse click): focus its main button,
+  // as the controller's confirm button does.
   window.addEventListener("keydown", function (e) {
-    if (!started || !world) return;
-    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
-    var list = world.plants.slice().sort(function (a, b) { return spotXY(a.spot).x - spotXY(b.spot).x || rowZ(a.spot) - rowZ(b.spot); });
-    var i = list.findIndex(function (p) { return p.id === selected; });
-    if (e.key === "ArrowRight" || e.key === "ArrowDown") { selected = list[(i + 1) % list.length].id; if (panelFor) openPanel(plantById(selected)); e.preventDefault(); }
-    else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { selected = list[(i - 1 + list.length) % list.length].id; if (panelFor) openPanel(plantById(selected)); e.preventDefault(); }
-    else if ((e.key === "Enter" || e.key === " ") && selected && document.activeElement === document.body) { tapPlant(plantById(selected)); e.preventDefault(); }
-    else if ((e.key === "w" || e.key === "W") && selected && !keyPour) {
-      var Pl = plantById(selected);
-      if (Pl && !Pl.jar && !Pl.boxed) {
-        keyPour = Pl.id; can.home = false;
-        var q = spotXY(Pl.spot);
-        can.x = q.x - L.u * 0.25; can.y = q.y - P.potDims(Pl.pot, sizeAt(Pl.spot)).h - L.u * 0.35; can.tilt = 0.55;
-        can.pouring = Pl.id; Snd.pourStart();
+    if (!menuRootEl || (e.code !== "Enter" && e.code !== "Space" && e.code !== "NumpadEnter")) return;
+    if (menuRootEl.contains(document.activeElement)) return;
+    var b = menuRootEl.querySelector("[data-ml-default]") || menuRootEl.querySelector("button:not([hidden])");
+    if (b) { e.preventDefault(); b.focus(); }
+  });
+
+  // targets in play, for arrow/stick navigation: the can and every plant
+  function targets() {
+    var list = [{ id: "can", x: L.can.x, y: L.can.y - L.u * 0.2 }];
+    world.plants.forEach(function (Pl) {
+      var q = spotXY(Pl.spot), s = sizeAt(Pl.spot);
+      list.push({ id: Pl.id, x: q.x, y: q.y - s * 0.4 });
+    });
+    return list;
+  }
+  function stepFrom(list, cur, dx, dy) {
+    if (!cur) return list[0];
+    var best = null, bs = Infinity;
+    list.forEach(function (o) {
+      if (o === cur) return;
+      var along = dx ? (o.x - cur.x) * dx : (o.y - cur.y) * dy;
+      if (along <= 4) return;
+      var across = dx ? Math.abs(o.y - cur.y) : Math.abs(o.x - cur.x);
+      var sc = along + across * 2;
+      if (sc < bs) { bs = sc; best = o; }
+    });
+    return best;
+  }
+  var padPour = null, tvHinted = false;
+  function pollInput() {
+    if (!tvHinted && ML.input.tvHint && ML.input.tvHint()) { tvHinted = true; toast("Playing on a TV? Settings has a TV text size.", 6000); }
+    if (input.pressed("help") && !menuRootEl) { openHelp(); return; }
+    if (input.pressed("mute")) { var on = !ML.input.settings.get().sound; ML.input.settings.set({ sound: on }); toast("Sound " + (on ? "on" : "off") + ".", 1500); }
+    if (menuRootEl) return; // open menus and panels handle their own keys
+    var dirs = [["left", -1, 0], ["right", 1, 0], ["up", 0, -1], ["down", 0, 1]], dir = null;
+    dirs.forEach(function (d) { if (input.pressed(d[0])) dir = d; });
+    if (moveMode) {
+      if (dir) {
+        var spots = Sim.spotsOpen(world).map(function (sp) { var q = spotXY(sp); return { id: sp, x: q.x, y: q.y }; });
+        var cur = spots.find(function (o) { return o.id === moveMode.target; });
+        var nx = stepFrom(spots, cur, dir[1], dir[2]); if (nx) { moveMode.target = nx.id; Snd.tap(); }
       }
-    } else if (e.key === "Escape") { closeAll(); }
-  });
-  window.addEventListener("keyup", function (e) {
-    if ((e.key === "w" || e.key === "W") && keyPour) {
-      var Pl = plantById(keyPour); keyPour = null;
-      can.pouring = null; can.home = true; can.tilt = 0; Snd.pourStop();
-      if (Pl) afterWatering(Pl);
-      save();
+      if (input.pressed("confirm")) finishMove();
+      else if (input.pressed("back")) cancelMove();
+      return;
     }
-  });
+    if (dir) {
+      if (padPour) endPadPour();
+      var list = targets();
+      var cur2 = list.find(function (o) { return o.id === selected; });
+      var nx2 = stepFrom(list, cur2, dir[1], dir[2]);
+      if (nx2) { selected = nx2.id; Snd.tap(); hoverSelected(); }
+    }
+    if (input.pressed("confirm")) {
+      if (!selected) { selected = "can"; return; }
+      if (selected === "can") { if (can.held) putDownCan(); else pickUpCan(); return; }
+      var Pl = plantById(selected);
+      if (!Pl) return;
+      if (can.held) {
+        if (canWater(Pl)) {
+          can.aim = Pl.id; padPour = { id: Pl.id };
+          padPour.timer = setTimeout(function () { if (padPour && padPour.id === Pl.id) { startPour(Pl); input.rumble(undefined, 120, 0.25); } }, POUR_DELAY);
+        } else toast(Pl.jar ? "Cuttings in jars don't need watering. They're living their best life." : "Open the box first.", 3000);
+      } else tapPlant(Pl);
+    }
+    if (padPour && input.released("confirm")) endPadPour();
+    if (input.pressed("back") && can.held) putDownCan();
+  }
+  function endPadPour() {
+    var id = padPour.id; clearTimeout(padPour.timer); padPour = null;
+    stopPour(); can.aim = null;
+    hoverSelected(id);
+  }
+  // with the can held, it hovers over whichever plant is chosen
+  function hoverSelected(id) {
+    if (!can.held) return;
+    var Pl = plantById(id || selected);
+    can.target = canWater(Pl) ? Pl.id : null;
+    var pose = canWater(Pl) && pourPose(Pl);
+    if (pose) { can.tx = pose.x; can.ty = pose.y - L.u * 0.1; can.ttilt = 0.12; }
+    else if (selected === "can") { can.tx = L.can.x + L.u * 0.15; can.ty = L.can.y - L.u * 0.35; can.ttilt = 0.12; }
+  }
+
+  // Move mode: pick a spot with arrows (or tap one), confirm to put the plant there
+  var moveMode = null;
+  function startMove(Pl) {
+    closePanel();
+    var open = Sim.spotsOpen(world).filter(function (sp) { return sp !== Pl.spot; });
+    if (!open.length) { toast("There's nowhere else to put " + Pl.name + " right now."); return; }
+    moveMode = { id: Pl.id, target: open[0] };
+    toast(navMode() ? "Choose a spot for " + Pl.name + ", then confirm. Back cancels." : "Tap a spot for " + Pl.name + ". (You can also drag plants.)", 4000);
+  }
+  function finishMove() {
+    var mm = moveMode; moveMode = null;
+    var Pl = mm && plantById(mm.id);
+    if (Pl && mm.target !== Pl.spot) doMove(Pl, mm.target);
+  }
+  function cancelMove() { moveMode = null; }
 
   // ---------- plant panel ----------
   function statusChips(Pl, now) {
@@ -484,6 +804,7 @@
     if (Sim.isRootbound(Pl)) acts.appendChild(actButton("Repot (bigger pot)", function () { repot(Pl); }, "go"));
     if (Pl.species !== "starter") acts.appendChild(actButton("Turn the pot", function () { turn(Pl); }));
     if (Sim.canCut(Pl, now)) acts.appendChild(actButton("Take a cutting", function () { cutting(Pl); }));
+    acts.appendChild(actButton("Move", function () { startMove(Pl); }));
     acts.appendChild(actButton(Pl.species === "starter" ? "Check the bubbles" : "Moisture meter", function () { meter(Pl); }));
     acts.appendChild(actButton("Give away", function () { giveAwayAsk(Pl); }));
   }
@@ -652,7 +973,7 @@
     Sim.unbox(world, Pl);
     Snd.pop(); burstAt(Pl);
     askName(Pl, true, function (Pn) {
-      toast(Pn.name + " is thirsty from the trip. Drag the watering can over the pot and hold to water.", 7000);
+      toast(Pn.name + " is thirsty from the trip. Tap the watering can, tap the pot, then hold the pour button.", 7000);
     });
     save();
   }
@@ -709,25 +1030,43 @@
   }
 
   // ---------- menu, settings ----------
-  function closeAll() { closePanel(); ["menu", "card", "journal", "namebox"].forEach(function (id) { $(id).hidden = true; }); }
-  $("menub").addEventListener("click", function () { Snd.unlock(); closeAll(); $("menu").hidden = false; syncMenu(); });
+  var SHEETS = ["menu", "card", "journal", "namebox", "help", "settings"];
+  function closeAll() { closePanel(); SHEETS.forEach(function (id) { $(id).hidden = true; }); }
+  function openMenu() { Snd.unlock(); if (can.held) putDownCan(); cancelMove(); closeAll(); $("menu").hidden = false; syncMenu(); }
+  $("menub").addEventListener("click", openMenu);
   $("mclose").addEventListener("click", function () { $("menu").hidden = true; });
+  $("mresume").addEventListener("click", function () { $("menu").hidden = true; });
   function syncMenu() {
-    $("msound").textContent = "Sound: " + (Snd.muted ? "off" : "on");
-    $("msound").setAttribute("aria-pressed", String(!Snd.muted));
-    var big = document.body.classList.contains("big");
-    $("mtext").textContent = "Bigger text: " + (big ? "on" : "off");
-    $("mtext").setAttribute("aria-pressed", String(big));
     $("mstore").textContent = store.available ? "Your plants are saved in this browser. A care card keeps them safe if the browser clears its storage." : "This browser isn't keeping saves (a private window, maybe). Your plants are here until you close the tab. A care card will keep them.";
   }
-  $("msound").addEventListener("click", function () { Snd.setMuted(!Snd.muted); syncMenu(); });
-  $("mtext").addEventListener("click", function () {
-    var big = !document.body.classList.contains("big");
-    document.body.classList.toggle("big", big);
-    try { localStorage.setItem("hh.text", big ? "big" : ""); } catch (e) {}
-    syncMenu();
+  // How to play: the controls for every device, the one in use first
+  function openHelp() {
+    SHEETS.forEach(function (id) { $(id).hidden = true; });
+    var box = $("htable"); box.innerHTML = "";
+    box.appendChild(input.controlsTable({ actions: ["choose", "confirm", "back", "pause", "help", "mute"] }));
+    $("help").hidden = false;
+  }
+  $("mhelp").addEventListener("click", openHelp);
+  $("thelp").addEventListener("click", openHelp);
+  $("hclose").addEventListener("click", function () { $("help").hidden = true; });
+  // Settings: the studio's shared panel (sound, volume, text size, motion, swap confirm and back, rumble)
+  function openSettings() {
+    SHEETS.forEach(function (id) { $(id).hidden = true; });
+    var box = $("spanel"); box.innerHTML = "";
+    box.appendChild(ML.input.settingsPanel({ rows: ["sound", "volume", "text", "motion", "swap", "rumble"] }));
+    $("settings").hidden = false;
+  }
+  $("msettings").addEventListener("click", openSettings);
+  $("tsettings").addEventListener("click", openSettings);
+  $("sclose").addEventListener("click", function () { $("settings").hidden = true; });
+  ML.input.settings.onChange(function () { resize(); S.dirty = true; });
+  $("mquit").addEventListener("click", function () {
+    save(); closeAll();
+    started = false; $("hud").hidden = true;
+    $("go").textContent = "Back to the windowsill";
+    $("tnote").textContent = "";
+    $("title").hidden = false;
   });
-  try { if (localStorage.getItem("hh.text") === "big") document.body.classList.add("big"); } catch (e) {}
   $("mreset").addEventListener("click", function () {
     var b = $("mreset");
     if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Really start over? Tap again"; return; }
@@ -877,6 +1216,7 @@
   HH.debug = {
     get world() { return world; },
     get can() { return can; }, get drag() { return drag; }, get started() { return started; },
+    get selected() { return selected; }, get moveMode() { return moveMode; },
     away: function (hours) { if (world) { world.lastSeen -= hours * HOUR; world.plants.forEach(function (p) { if (p.jar) { p.jarStart -= hours * HOUR; p.rootAt -= hours * HOUR; } if (p.nextCut) p.nextCut -= hours * HOUR; }); world.gifts.last -= hours * HOUR; world.created -= hours * HOUR; resume(); } },
     save: save,
     step: function (n, ms) { var ts = performance.now(); for (var i = 0; i < (n || 1); i++) { ts += (ms || 16); update(ts); } }
