@@ -294,6 +294,23 @@
     return stem + r * 1.1;
   };
 
+  // Monstera splits: wedge cuts from the leaf edge in toward the midrib, plus small holes on big leaves.
+  // Builds the path only; the caller fills or cuts it, kept inside the one leaf.
+  var leafSheet = document.createElement("canvas");
+  function monsteraHoles(ctx, lsz, splits, g) {
+    ctx.beginPath();
+    for (var k = 0; k < Math.min(3, splits); k++) {
+      var yy = -lsz * (0.28 + k * 0.2), wd = lsz * 0.05;
+      for (var sd = -1; sd <= 1; sd += 2) {
+        ctx.moveTo(sd * lsz * 0.9, yy - wd * 1.6);
+        ctx.lineTo(sd * lsz * 0.14, yy + lsz * 0.07);
+        ctx.lineTo(sd * lsz * 0.9, yy + wd * 1.6);
+        ctx.closePath();
+      }
+    }
+    if (g > 4.5) { ctx.moveTo(-lsz * 0.14, -lsz * 0.82); ctx.ellipse(-lsz * 0.2, -lsz * 0.82, lsz * 0.035, lsz * 0.06, 0.3, 0, 7); ctx.moveTo(lsz * 0.26, -lsz * 0.82); ctx.ellipse(lsz * 0.2, -lsz * 0.82, lsz * 0.035, lsz * 0.06, -0.3, 0, 7); }
+  }
+
   DRAW.monstera = function (ctx, P, s, rnd, A) {
     var g = P.g, n = Math.min(8, 1 + Math.floor(g * 1.15)), top = 0;
     var splits = A.nosplit ? 0 : Math.max(0, Math.min(4, Math.floor(g - 2)));
@@ -310,22 +327,26 @@
       ctx.save(); ctx.translate(ex, ey); ctx.rotate(la + Math.PI);
       // the leaf hangs from the stem tip, so draw it pointing away
       ctx.rotate(Math.PI);
-      leaf(ctx, 0, 0, 0, "heart", lsz, lsz * 1.05, { back: A.vague, a: A.ink });
-      // fenestrations: wedge-shaped cuts from the leaf edge in toward the midrib (real holes on a cut-out sheet)
-      if (splits) {
-        ctx.beginPath();
-        for (var k = 0; k < Math.min(3, splits); k++) {
-          var yy = -lsz * (0.28 + k * 0.2), wd = lsz * 0.05;
-          for (var sd = -1; sd <= 1; sd += 2) {
-            ctx.moveTo(sd * lsz * 0.9, yy - wd * 1.6);
-            ctx.lineTo(sd * lsz * 0.14, yy + lsz * 0.07);
-            ctx.lineTo(sd * lsz * 0.9, yy + wd * 1.6);
-            ctx.closePath();
-          }
-        }
-        if (g > 4.5) { ctx.moveTo(-lsz * 0.14, -lsz * 0.82); ctx.ellipse(-lsz * 0.2, -lsz * 0.82, lsz * 0.035, lsz * 0.06, 0.3, 0, 7); ctx.moveTo(lsz * 0.26, -lsz * 0.82); ctx.ellipse(lsz * 0.2, -lsz * 0.82, lsz * 0.035, lsz * 0.06, -0.3, 0, 7); }
-        if (A.holes) { ctx.save(); ctx.globalCompositeOperation = "destination-out"; ctx.fillStyle = "#000"; ctx.fill(); ctx.restore(); }
-        else R.paper(ctx);
+      if (!splits) leaf(ctx, 0, 0, 0, "heart", lsz, lsz * 1.05, { back: A.vague, a: A.ink });
+      else if (A.holes) {
+        // cut-out look: print the leaf on its own sheet and cut its splits there, so a cut never reaches a neighbor
+        var tf = ctx.getTransform(), sc = Math.max(1, Math.hypot(tf.a, tf.b));
+        var bw = lsz * 1.6, bh = lsz * 1.15, pw = Math.ceil(bw * sc), ph = Math.ceil(bh * sc);
+        if (leafSheet.width < pw) leafSheet.width = pw;
+        if (leafSheet.height < ph) leafSheet.height = ph;
+        var lg = leafSheet.getContext("2d");
+        lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, pw, ph);
+        lg.setTransform(sc, 0, 0, sc, bw / 2 * sc, lsz * 1.05 * sc);
+        leaf(lg, 0, 0, 0, "heart", lsz, lsz * 1.05, { back: A.vague, a: A.ink });
+        monsteraHoles(lg, lsz, splits, g);
+        lg.globalCompositeOperation = "destination-out"; lg.fillStyle = "#000"; lg.fill();
+        lg.globalCompositeOperation = "source-over";
+        ctx.drawImage(leafSheet, 0, 0, pw, ph, -bw / 2, -lsz * 1.05, bw, bh);
+      } else {
+        leaf(ctx, 0, 0, 0, "heart", lsz, lsz * 1.05, { back: A.vague, a: A.ink });
+        ctx.save(); leafPath(ctx, "heart", lsz, lsz * 1.05); ctx.clip();
+        monsteraHoles(ctx, lsz, splits, g); R.paper(ctx);
+        ctx.restore();
       }
       ctx.restore();
       top = Math.min(top, ey - lsz * 0.6);

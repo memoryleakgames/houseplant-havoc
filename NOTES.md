@@ -65,6 +65,8 @@ or pushing). Not yet checked on a real phone. Not on the home page.
     This gives the fern and calathea (no cuttings) a way to make more plants.
   - Writing: 5 more everyday lines per plant (8 to 9 each now), trim lines for 8 plants, split lines for 5.
   - Species names keep "Boston" capitalized mid-sentence (`HH.P.lower`).
+  - Fix (owner spotted on the sheet): monstera split cuts reached past their leaf and sliced neighbors and stems.
+    Each leaf is now cut on its own small sheet (cut-out look) or clipped to its outline (old look).
   - `tools/plants.html`: the plant design sheet. Every species at 6 growth stages, then each mood, tired leaves,
     root-bound, leaning, hanging and jar cuttings, drawn live by `js/plants.js`. Private copy for the owner:
     https://claude.ai/artifact/A3djCwdghdE1o2AjgBYB81 (staged from the notes folder `hh-sheet/`).
