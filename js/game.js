@@ -105,21 +105,41 @@
   }
   var anyThirsty = false;
 
-  function drawBox(x, y, s, t) { // the delivery box (intro)
-    var w = s * 0.62, h = s * 0.5, wob = Math.sin(t * 3) * 0.02;
+  function drawBox(x, y, s, t) { // the delivery box (intro): a closed, taped cardboard box
+    var w = s * 0.62, h = s * 0.5, wob = Math.sin(t * 3) * 0.02, lw = Math.max(1.5, s * 0.008);
     ctx.save(); ctx.translate(x, y); ctx.rotate(wob);
-    ctx.beginPath(); ctx.rect(-w / 2 - 3, -h - 3, w + 6, h + 6); R.paper(ctx); // paper backing, like the plants' cut-out edge
+    // paper backing (the cut-out edge), then the cardboard
+    ctx.beginPath(); ctx.rect(-w / 2 - 3, -h - 3, w + 6, h + 6); R.paper(ctx);
     ctx.beginPath(); ctx.rect(-w / 2, -h, w, h); R.ink(ctx, INK.yellow, 0.7); R.ink(ctx, INK.pink, 0.3);
-    R.inkStroke(ctx, INK.blue, Math.max(1.5, s * 0.008), 0.7);
-    ctx.beginPath(); ctx.rect(-w / 2, -h, w, h * 0.12); R.ink(ctx, INK.pink, 0.3);
-    ctx.beginPath(); ctx.rect(-w * 0.08, -h, w * 0.16, h); R.ink(ctx, INK.blue, 0.25);
-    ctx.beginPath(); ctx.rect(-w * 0.32, -h * 0.6, w * 0.3, h * 0.22); R.paper(ctx, 0.9);
-    ctx.font = "800 " + Math.round(s * 0.07) + "px Rubik, sans-serif"; ctx.fillStyle = INK.pink; ctx.globalAlpha = 0.9;
-    ctx.fillText("FRAGILE", -w * 0.3, -h * 0.44);
-    ctx.fillStyle = INK.blue; ctx.fillText("this side up ↑", w * 0.05, -h * 0.2);
-    // a leaf poking out the top
+    // the flaps meet in a seam across the top
+    ctx.beginPath(); ctx.rect(-w / 2, -h, w, h * 0.16); R.ink(ctx, INK.pink, 0.18);
+    ctx.beginPath(); ctx.moveTo(-w / 2, -h + h * 0.16); ctx.lineTo(w / 2, -h + h * 0.16); R.inkStroke(ctx, INK.blue, lw, 0.45);
+    // packing tape down the middle: opaque (paper under it), a little darker than the box
+    var tw = w * 0.16;
+    ctx.beginPath(); ctx.rect(-tw / 2, -h, tw, h * 0.5); R.paper(ctx); R.ink(ctx, INK.yellow, 0.8); R.ink(ctx, INK.pink, 0.42);
+    // FRAGILE label: cream sticker, sized to fit its text, bottom left
+    var fs = Math.max(7, Math.round(s * 0.065));
+    ctx.font = "800 " + fs + "px Rubik, sans-serif";
+    var lab = "FRAGILE", tw2 = ctx.measureText(lab).width, padX = fs * 0.4;
+    var lx = -w * 0.42, ly = -h * 0.36, lwid = Math.min(tw2 + padX * 2, w * 0.5), lh = fs * 1.5;
+    ctx.beginPath(); ctx.rect(lx, ly, lwid, lh); R.paper(ctx); R.ink(ctx, INK.yellow, 0.18);
+    R.inkStroke(ctx, INK.pink, lw, 0.85);
+    ctx.save(); ctx.beginPath(); ctx.rect(lx, ly, lwid, lh); ctx.clip();
+    ctx.fillStyle = INK.pink; ctx.globalAlpha = 0.95; ctx.textBaseline = "middle";
+    var sc = Math.min(1, (lwid - padX * 2) / tw2);
+    ctx.translate(lx + padX, ly + lh / 2); ctx.scale(sc, 1); ctx.fillText(lab, 0, fs * 0.05);
+    ctx.restore();
+    // "this side up": two printed arrows, bottom right
+    var ax = w * 0.22, ay = -h * 0.12, aw = w * 0.07, ah = h * 0.26;
+    ctx.beginPath();
+    for (var k = 0; k < 2; k++) {
+      var cx = ax + k * aw * 1.4;
+      ctx.moveTo(cx - aw * 0.18, ay); ctx.lineTo(cx - aw * 0.18, ay - ah * 0.6); ctx.lineTo(cx - aw * 0.5, ay - ah * 0.6);
+      ctx.lineTo(cx, ay - ah); ctx.lineTo(cx + aw * 0.5, ay - ah * 0.6); ctx.lineTo(cx + aw * 0.18, ay - ah * 0.6); ctx.lineTo(cx + aw * 0.18, ay); ctx.closePath();
+    }
+    R.ink(ctx, INK.blue, 0.75);
     ctx.globalAlpha = 1;
-    P.leaf(ctx, w * 0.1, -h, -0.3, "violin", s * 0.2, s * 0.14);
+    ctx.beginPath(); ctx.rect(-w / 2, -h, w, h); R.inkStroke(ctx, INK.blue, lw, 0.7);
     ctx.restore();
   }
 
