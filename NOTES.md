@@ -88,6 +88,15 @@ or pushing). Not yet checked on a real phone. Not on the home page.
   - Looks: default `painted`; `?look=drawn` or `#drawn` (playtest link) for the code-drawn window, which is also what
     shows until a painting loads. Older comparisons: `?look=old|quiet|halo`.
   - Tested at 800x450, 700x260, 1280x720 and 390x844, day and night, plus rotating. Not seen on a phone yet.
+- Dec 10, 2026: **Painted dusk and night.** `art/bg-dusk.webp`, `art/bg-night.webp`, `art/bg-dusk-tall.webp` and
+  `art/bg-night-tall.webp` (same sizes as the day files, ~530-555 KB each). Made with the paid Gemini API
+  (`gemini-nano-banana-3`, $0.05 each) by relighting each day picture: the day file padded to exact 16:9 or 9:16,
+  sent with "same picture at dusk / at night, every line in the same place, change only the light", then scaled
+  and cropped back. Line overlap with the day picture is 92-95% at zero offset, so `ART.wide` / `ART.tall` positions
+  still hold. `ART.<k>.phase` lists them; `phaseArt()` loads each the first time its phase comes up and `S.background`
+  draws it instead of tinting the day one. Dawn, and dusk or night until their picture loads, still tint the day
+  picture. Tested at 800x450 and 390x844, dusk and night (forced via `HH.S.phase`). Scratch work and the API
+  recipe: side-session notes `gemini-capability-test.md`.
 - Dec 10, 2026: **The loop: "all good", goals and a faster first day.** The owner asked what to do once everyone's
   watered. Answer: tell them they're done for now, show what's coming, and give them things to aim for.
   - **All good.** A new top button reads *Goals*, or *All good* (yellow, one wiggle and one toast) when nobody has a

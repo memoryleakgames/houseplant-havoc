@@ -14,19 +14,30 @@
 
   // Painted backgrounds from Gemini: one sideways, one upright. All positions are fractions of the cropped image:
   // where pots stand on the painted sill, the sill's back and front edges, and the window opening (inside the casing).
-  // Dusk and night tint the day picture in code. Each picture loads the first time its orientation is needed.
+  // Dusk and night have their own paintings, made by relighting the day ones so every line stays in place (same size,
+  // same sill and window). Dawn tints the day picture in code, as do dusk and night until their picture has loaded.
+  // Each picture loads the first time it's needed.
   var ART = {
-    wide: { src: "art/bg-day.webp", w: 1920, h: 1046, pot: 0.80, back: 0.777, front: 0.842, win: { x: 0.142, y: 0.065, w: 0.716, h: 0.707 } },
-    tall: { src: "art/bg-day-tall.webp", w: 1080, h: 1952, pot: 0.667, back: 0.656, front: 0.698, win: { x: 0.102, y: 0.053, w: 0.785, h: 0.603 } },
+    wide: { src: "art/bg-day.webp", w: 1920, h: 1046, pot: 0.80, back: 0.777, front: 0.842, win: { x: 0.142, y: 0.065, w: 0.716, h: 0.707 },
+      phase: { dusk: "art/bg-dusk.webp", night: "art/bg-night.webp" } },
+    tall: { src: "art/bg-day-tall.webp", w: 1080, h: 1952, pot: 0.667, back: 0.656, front: 0.698, win: { x: 0.102, y: 0.053, w: 0.785, h: 0.603 },
+      phase: { dusk: "art/bg-dusk-tall.webp", night: "art/bg-night-tall.webp" } },
     wash: 0.3
   };
   var artImg = {}, artAsked = {};
-  function wantArt(k) {
+  function wantArt(k, src) {
     if (artAsked[k]) return;
     artAsked[k] = true;
     var im = new Image();
     im.onload = function () { artImg[k] = im; S.dirty = true; if (S.onArt) S.onArt(); };
-    im.src = ART[k].src;
+    im.src = src || ART[k].src;
+  }
+  // The painting for this phase, or null to tint the day one.
+  function phaseArt(L, phase) {
+    var k = L.portrait ? "tall" : "wide", src = ART[k].phase[phase];
+    if (!src) return null;
+    wantArt(k + "-" + phase, src);
+    return artImg[k + "-" + phase] || null;
   }
 
   var S = { SPOT_LIGHT: SPOT_LIGHT, SPOT_NAME: SPOT_NAME, dirty: true, layout: null };
@@ -353,12 +364,12 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     var img = L.art ? L.art.img : null;
     if (img) {
-      var A = L.art;
+      var A = L.art, lit = phase === "day" ? null : phaseArt(L, phase);
       R.rect(ctx, 0, 0, L.W, L.H); R.paper(ctx);
-      ctx.drawImage(img, A.x, A.y, A.w, A.h);
+      ctx.drawImage(lit || img, A.x, A.y, A.w, A.h);
       // a paper wash so the painting sits back like an underprint and the plants stay in front
       if (ART.wash) { ctx.save(); ctx.globalAlpha = ART.wash; R.rect(ctx, 0, 0, L.W, L.H); ctx.fillStyle = INK.paper; ctx.fill(); ctx.restore(); }
-      if (phase !== "day") {
+      if (phase !== "day" && !lit) {
         var tint = { dawn: [INK.pink, 0.12], dusk: [INK.pink, 0.25], night: [INK.blue, 0.5] }[phase];
         R.rect(ctx, 0, 0, L.W, L.H); R.ink(ctx, tint[0], tint[1]);
       }
