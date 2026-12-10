@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Houseplant Havoc · MemoryLeak Games</title>
+<meta name="description" content="A cozy windowsill of dramatic houseplants that grow in real time. Water, repot and take cuttings. Nobody dies while you're away; they just get theatrical about it. Free in your browser.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#F4EEDF">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="canonical" href="https://memoryleakgames.com/houseplant-havoc/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://memoryleakgames.com/houseplant-havoc/">
+<meta property="og:title" content="Houseplant Havoc">
+<meta property="og:description" content="Your windowsill, in real time. Nobody dies while you're away. They just get dramatic.">
+<meta property="og:image" content="https://memoryleakgames.com/houseplant-havoc/images/social-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,400;0,500;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<canvas id="c" aria-label="Your windowsill. Tap a plant to see how it's doing. Drag the watering can over a pot and hold to water. Drag a plant to move it."></canvas>
+
+<div id="hud" hidden>
+  <button id="menub" type="button" class="btn small">Menu</button>
+</div>
+
+<div id="toast" role="status" aria-live="polite" hidden></div>
+
+<!-- Plant panel -->
+<section id="panel" class="sheet" hidden aria-label="Plant">
+  <div class="phead">
+    <div>
+      <button id="pname" type="button" class="pname" title="Rename"></button>
+      <div id="pkind" class="pkind"></div>
+    </div>
+    <button id="pclose" type="button" class="x" aria-label="Close">×</button>
+  </div>
+  <div id="pstatus" class="pstatus"></div>
+  <p id="pquote" class="quote"></p>
+  <div id="pacts" class="acts"></div>
+</section>
+
+<!-- Rename -->
+<section id="namebox" class="sheet" hidden aria-label="Name your plant">
+  <label for="nameinput" id="namelabel">Name your plant</label>
+  <input id="nameinput" type="text" maxlength="18" autocomplete="off" spellcheck="false">
+  <div id="namechips" class="chips"></div>
+  <div class="acts"><button id="nameok" type="button" class="btn go">That's the one</button></div>
+</section>
+
+<!-- Welcome-back notes, gifts, intro -->
+<section id="letter" hidden aria-live="polite">
+  <div class="paper">
+    <h2 id="ltitle"></h2>
+    <div id="lbody"></div>
+    <div class="acts"><button id="lok" type="button" class="btn go">Okay</button><button id="lalt" type="button" class="btn" hidden></button></div>
+  </div>
+</section>
+
+<!-- Menu -->
+<section id="menu" class="sheet" hidden aria-label="Menu">
+  <div class="phead"><h2>Menu</h2><button id="mclose" type="button" class="x" aria-label="Close">×</button></div>
+  <div class="acts col">
+    <button id="mcard" type="button" class="btn">Care card (move to another device)</button>
+    <button id="mshare" type="button" class="btn">Plant shelfie</button>
+    <button id="mjournal" type="button" class="btn">Plant journal</button>
+    <button id="msound" type="button" class="btn" aria-pressed="true">Sound: on</button>
+    <button id="mtext" type="button" class="btn" aria-pressed="false">Bigger text: off</button>
+    <button id="mreset" type="button" class="btn danger">Start over</button>
+  </div>
+  <p id="mstore" class="fine"></p>
+</section>
+
+<!-- Care card -->
+<section id="card" class="sheet wide" hidden aria-label="Care card">
+  <div class="phead"><h2>Care card</h2><button id="cclose" type="button" class="x" aria-label="Close">×</button></div>
+  <p class="fine">Your plants' care instructions, written down just in case. It's your whole windowsill as one code: paste it into Houseplant Havoc on another phone or computer to bring everyone over.</p>
+  <textarea id="ccode" readonly rows="4" aria-label="Your care card code"></textarea>
+  <div class="acts"><button id="ccopy" type="button" class="btn go">Copy</button><button id="cfile" type="button" class="btn">Save as a file</button></div>
+  <h3>Have a care card?</h3>
+  <textarea id="cpaste" rows="3" placeholder="Paste a care card here" aria-label="Paste a care card"></textarea>
+  <div class="acts"><button id="cread" type="button" class="btn">Read it</button><label class="btn file">Open a file<input id="cpick" type="file" accept=".txt,text/plain" hidden></label></div>
+  <p id="cprev" class="fine"></p>
+  <div class="acts"><button id="cload" type="button" class="btn go" hidden>Bring these plants here</button></div>
+</section>
+
+<!-- Journal -->
+<section id="journal" class="sheet wide" hidden aria-label="Plant journal">
+  <div class="phead"><h2>Plant journal</h2><button id="jclose" type="button" class="x" aria-label="Close">×</button></div>
+  <ul id="jlist"></ul>
+  <p id="jrec" class="fine"></p>
+</section>
+
+<!-- Title -->
+<section id="title" class="screen">
+  <div class="card">
+    <h1>Houseplant Havoc</h1>
+    <p class="lede">Your windowsill, in real time. Drop in, water whoever's thirsty, read the notes they left you. Nobody dies while you're away. They just get dramatic.</p>
+    <div class="acts">
+      <button id="go" type="button" class="btn go">Go to the windowsill</button>
+      <button id="havecard" type="button" class="btn">Have a care card?</button>
+    </div>
+    <p id="tnote" class="fine"></p>
+  </div>
+</section>
+
+<script src="js/save.js"></script>
+<script src="js/riso.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/plants.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/words.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/game.js"></script>
+<script src="https://memoryleakgames.com/brand/arcade-bar.js" data-mode="corner" data-corner="top-left" defer></script>
+<script src="https://memoryleakgames.com/brand/home-screen-tip.js" defer></script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "4a791e67596e4e0abd8a92e2fd5c1e85"}'></script>
+</body>
+</html>

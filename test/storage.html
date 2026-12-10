@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Storage check · Houseplant Havoc</title>
+<style>
+  body { font: 16px/1.45 system-ui, sans-serif; margin: 16px; max-width: 640px; background: #FAF7F0; color: #1E2328; }
+  h1 { font-size: 22px; }
+  pre { background: #EFE7D3; border: 2px solid #000; padding: 10px; white-space: pre-wrap; word-break: break-all; }
+  button { font: inherit; font-weight: 700; padding: 8px 14px; border: 3px solid #000; background: #FFC845; margin: 4px 4px 4px 0; }
+</style>
+</head>
+<body>
+<h1>Storage check</h1>
+<p>For the iPhone checks in the save plan. Open this page in Safari and from the Home Screen, write down what it
+says, then come back after 8+ days of Safari use (visiting another MemoryLeak page in between) and compare.</p>
+<pre id="out">Checking…</pre>
+<button id="stamp" type="button">Write a test stamp now</button>
+<button id="persist" type="button">Ask to keep storage</button>
+<script>
+(function () {
+  var KEY = "ml.storagetest";
+  var out = document.getElementById("out");
+  function fmt(t) { return t ? new Date(t).toLocaleString("en-US") : "none"; }
+  function read() { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { return "error: " + e.message; } }
+  function show(extra) {
+    var rec = read();
+    var standalone = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+    var lines = [
+      "Now: " + fmt(Date.now()),
+      "Running as: " + (standalone ? "Home Screen app" : "browser tab"),
+      "localStorage works: " + (function () { try { localStorage.setItem("ml.__p", "1"); localStorage.removeItem("ml.__p"); return "yes"; } catch (e) { return "no (" + e.name + ")"; } })(),
+      "First stamp: " + (rec && rec.first ? fmt(rec.first) : "none"),
+      "Last stamp: " + (rec && rec.last ? fmt(rec.last) : "none"),
+      "Visits recorded: " + (rec && rec.visits ? rec.visits : 0),
+      "Houseplant Havoc save present: " + (function () { try { return localStorage.getItem("ml.hh.save") ? "yes" : "no"; } catch (e) { return "?"; } })()
+    ];
+    if (extra) lines.push(extra);
+    out.textContent = lines.join("\n");
+    if (navigator.storage && navigator.storage.persisted) {
+      navigator.storage.persisted().then(function (p) { out.textContent += "\nStorage kept for sure (persisted): " + p; });
+    } else out.textContent += "\nStorage API: not available";
+    if (navigator.storage && navigator.storage.estimate) {
+      navigator.storage.estimate().then(function (e) { out.textContent += "\nUsage: " + Math.round((e.usage || 0) / 1024) + " KB of " + Math.round((e.quota || 0) / 1048576) + " MB"; });
+    }
+  }
+  function stamp() {
+    var rec = read();
+    if (!rec || typeof rec !== "object") rec = { first: Date.now(), visits: 0 };
+    rec.last = Date.now();
+    rec.visits = (rec.visits || 0) + 1;
+    try { localStorage.setItem(KEY, JSON.stringify(rec)); } catch (e) {}
+  }
+  show();
+  document.getElementById("stamp").onclick = function () { stamp(); show("Stamp written."); };
+  document.getElementById("persist").onclick = function () {
+    if (!navigator.storage || !navigator.storage.persist) return show("persist() is not available here.");
+    navigator.storage.persist().then(function (r) { show("persist() returned: " + r); });
+  };
+})();
+</script>
+</body>
+</html>

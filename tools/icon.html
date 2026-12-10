@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<!-- Source of the home-screen icon. Re-render (from the houseplant-havoc folder):
+  "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless --disable-gpu --hide-scrollbars --window-size=512,512 --screenshot="%CD%\icons\icon-512.png" "file:///%CD%/tools/icon.html"
+  then make the smaller sizes with tools/icons.py. -->
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#F4EEDF}canvas{display:block}</style></head>
+<body><canvas id="c" width="512" height="512"></canvas>
+<script src="../js/riso.js"></script>
+<script src="../js/plants.js"></script>
+<script>
+var c = document.getElementById("c"), ctx = c.getContext("2d"), R = HH.R;
+ctx.fillStyle = R.INK.paper; ctx.fillRect(0, 0, 512, 512);
+ctx.beginPath(); ctx.arc(256, 230, 190, 0, 7); R.ink(ctx, R.INK.pink, 0.22);
+ctx.beginPath(); ctx.arc(256, 230, 190, 0, 7); R.tone(ctx, R.INK.pink, 0.12, 10, 0.8);
+ctx.beginPath(); ctx.rect(40, 420, 432, 30); R.ink(ctx, R.INK.yellow, 0.5); R.ink(ctx, R.INK.pink, 0.15);
+HH.P.draw(ctx, { species: "pothos", g: 3.4, pot: 1, m: 0.6, seed: 4242, state: null, lean: 0 }, 256, 432, 420, 0);
+R.grainOver(ctx, 512, 512);
+</script></body></html>

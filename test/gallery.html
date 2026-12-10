@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Plant gallery · Houseplant Havoc</title>
+<style>body{margin:0;background:#F4EEDF;font:14px system-ui} canvas{display:block} label{margin:8px}</style>
+</head>
+<body>
+<div><label>State <select id="st"><option value="">happy</option><option>dry</option><option>wet</option><option>light</option><option>fussed</option></select></label>
+<label><input type="checkbox" id="night"> night</label></div>
+<canvas id="c"></canvas>
+<script src="../js/riso.js"></script>
+<script src="../js/plants.js"></script>
+<script>
+var c = document.getElementById("c"), ctx = c.getContext("2d");
+var W = 1500, H = 1650, dpr = window.devicePixelRatio || 1;
+c.width = W * dpr; c.height = H * dpr; c.style.width = W + "px"; c.style.height = H + "px";
+var stages = [0.3, 1, 2, 3, 4.5, 6];
+function frame(ts) {
+  var t = ts / 1000;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#F4EEDF"; ctx.fillRect(0, 0, W, H);
+  var st = document.getElementById("st").value || null, night = document.getElementById("night").checked;
+  HH.P.ORDER.forEach(function (sp, r) {
+    ctx.fillStyle = "#333"; ctx.font = "12px system-ui"; ctx.fillText(sp, 6, r * 180 + 20);
+    stages.forEach(function (g, i) {
+      var P = { species: sp, g: g, pot: g < 2.5 ? 0 : g < 4.5 ? 1 : 2, m: st === "wet" ? 1.3 : st === "dry" ? 0 : 0.6, seed: 100 + r * 7, state: st, lean: 0, rootbound: g === 2 };
+      HH.P.draw(ctx, P, 140 + i * 210, r * 180 + 170, 150, t, { night: night });
+    });
+    var J = { species: sp, jar: true, rooted: 0.7, seed: 3 };
+    HH.P.draw(ctx, J, 140 + 6 * 210 - 40, r * 180 + 170, 150, t);
+  });
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
