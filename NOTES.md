@@ -222,6 +222,12 @@ or pushing). Not yet checked on a real phone. Not on the home page.
   sitemap entry, and the save helper's master copy committed at `site/brand/save.js`. Home picture:
   `tools/social.html#home` → `images/home-card.png` → `site/images/houseplant-havoc.webp`. The playtest artifact
   is no longer needed for testing; play the live site.
+- Dec 10, 2026: **Desktop fixes** (owner, testing on desktop):
+  - With a mouse the held can (and a held tool) follows the cursor, so every click landed on the can and
+    toggled it; you couldn't click a plant. Now while held, only its empty spot on the floor (or in the crate)
+    counts as clicking it (`hitCan`, `hitTool`).
+  - Big sideways screens (at least 960x560): the plant card opens beside its plant, flipping to the left near
+    the right edge (`placePanel`, `#panel.near`). Phones and upright screens keep the corner or top card.
 - Untested by hand: Today's sill on a phone, how hard days feel over a real week.
 
 ## Next / open

@@ -71,6 +71,7 @@
     if (typeof snapTools === "function") snapTools();
   }
   window.addEventListener("resize", resize);
+  window.addEventListener("resize", function () { setTimeout(placePanel, 0); });
   S.onArt = resize; // the painted background moves the sill once it loads
 
   function spotXY(spot) { return L.spots[spot]; }
@@ -640,7 +641,9 @@
   }
   function canWater(Pl) { return Pl && !Pl.jar && !Pl.boxed; }
   function hitCan(x, y) {
-    var cx = can.x + L.u * 0.05, cy = can.y - L.u * 0.2;
+    // while held, the can follows a mouse around, so only its empty spot on the floor counts as clicking it
+    var hx = can.held ? L.can.x : can.x, hy = can.held ? L.can.y : can.y;
+    var cx = hx + L.u * 0.05, cy = hy - L.u * 0.2;
     return Math.abs(x - cx) < L.u * 0.45 && Math.abs(y - cy) < L.u * 0.36;
   }
   function plantUnderCan(x, y) {
@@ -740,7 +743,7 @@
   function toolNeeded(k) { return world && world.plants.some(function (Pl) { return k === "pruners" ? Sim.canTrim(Pl) : toolCanUse("trowel", Pl); }); }
   function hitTool(x, y) {
     for (var i = 0; i < TOOLS.length; i++) {
-      var o = tools[TOOLS[i]];
+      var o = TOOLS[i] === heldTool ? toolHome(heldTool) : tools[TOOLS[i]]; // held: its empty slot in the crate
       if (Math.abs(x - o.x) < L.u * 0.24 && y < o.y + L.u * 0.08 && y > o.y - L.u * 0.6) return TOOLS[i];
     }
     return null;
@@ -1225,9 +1228,26 @@
     if (Pl.jar && Pl.rooted >= 1) Pl.heard = "rooted";
     $("pquote").textContent = W.salt($("pquote").textContent);
     refreshPanel();
-    $("panel").classList.toggle("right", !L.portrait && spotXY(Pl.spot).x < L.W / 2);
-    $("panel").classList.toggle("top", L.portrait);
     $("panel").hidden = false;
+    placePanel();
+  }
+  // Big screens: the card opens right beside its plant. Phones keep it in a corner (or up top when upright),
+  // where it can't cover the plant you're asking about.
+  function placePanel() {
+    var el = $("panel"), Pl = plantById(panelFor);
+    if (el.hidden || !Pl) return;
+    var near = !L.portrait && L.W >= 960 && L.H >= 560;
+    el.classList.toggle("near", near);
+    el.classList.toggle("right", !near && !L.portrait && spotXY(Pl.spot).x < L.W / 2);
+    el.classList.toggle("top", !near && L.portrait);
+    if (!near) { el.style.left = el.style.top = ""; return; }
+    var q = spotXY(Pl.spot), s = sizeAt(Pl.spot), w = el.offsetWidth, h = el.offsetHeight;
+    var edge = document.documentElement.classList.contains("ml-tv") ? Math.min(L.W, L.H) * 0.05 : 12, gap = s * 0.55;
+    var x = q.x + gap; // right of the plant, or left if there's no room
+    if (x + w > L.W - edge) x = q.x - gap - w;
+    x = Math.max(edge, Math.min(L.W - w - edge, x));
+    var y = Math.max(edge + 52, Math.min(L.H - h - edge, q.y - s * 0.9 - h * 0.5));
+    el.style.left = Math.round(x) + "px"; el.style.top = Math.round(y) + "px";
   }
 
   function refreshPanel() {
@@ -1241,6 +1261,7 @@
     if ($("pstatus").innerHTML !== html) $("pstatus").innerHTML = html;
     if (refreshPanel.sig === sigOf(Pl, now)) return;
     refreshPanel.sig = sigOf(Pl, now);
+    setTimeout(placePanel, 0); // its buttons change, so its height may too
     var acts = $("pacts"); acts.innerHTML = "";
     if (Pl.jar) {
       if (Pl.rooted >= 1) {
