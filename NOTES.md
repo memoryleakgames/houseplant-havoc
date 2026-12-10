@@ -217,6 +217,11 @@ or pushing). Not yet checked on a real phone. Not on the home page.
   - Speech bubbles: TV and large text sizes, the TV safe margin, and clear of the top-right buttons.
   - A party guest was "on FaceTime" (a brand); now "on a video call".
   Not checked: a real phone, tablet, iPhone Safari, Xbox, a real controller.
+- Dec 10, 2026: **Launched.** Repo `memoryleakgames/houseplant-havoc` (public, branch `main`, Pages from `/`),
+  live at https://memoryleakgames.com/houseplant-havoc/. Home page spotlight (Skyfield moved to the first tile),
+  sitemap entry, and the save helper's master copy committed at `site/brand/save.js`. Home picture:
+  `tools/social.html#home` → `images/home-card.png` → `site/images/houseplant-havoc.webp`. The playtest artifact
+  is no longer needed for testing; play the live site.
 - Untested by hand: Today's sill on a phone, how hard days feel over a real week.
 
 ## Next / open

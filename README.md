@@ -2,7 +2,7 @@
 
 A cozy windowsill of dramatic houseplants that grow in real time. Water, move, turn, repot and take cuttings.
 Nobody dies while you're away; they just get dramatic about it. A MemoryLeak Games game, served at
-https://memoryleakgames.com/houseplant-havoc/ (once it's live).
+https://memoryleakgames.com/houseplant-havoc/.
 
 The first MemoryLeak game that saves. Plain HTML, CSS and JavaScript with a canvas; no build step.
 
