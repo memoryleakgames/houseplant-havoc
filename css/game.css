@@ -191,3 +191,7 @@ input, textarea { -webkit-touch-callout: default; -webkit-user-select: text; use
 .today .msg b { color: #E5007E; display: block; font-size: .8em; }
 ul.moods { margin: .3em 0 0; padding-left: 1.2em; }
 .today .solved { font-weight: 700; color: #1D6831; }
+/* Housewarming: the day chip opens today's lesson; the morning letter's lesson box */
+button.daychip { font: inherit; font-weight: 700; font-size: .85em; color: inherit; cursor: pointer; box-shadow: 3px 3px 0 #000; }
+.lesson { background: #FFF4CC; border: 3px solid #000; padding: 6px 10px; margin-top: .6em; }
+.lesson p { margin: .2em 0 0; }

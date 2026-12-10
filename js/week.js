@@ -6,8 +6,10 @@
   var SP = HH.P.SPECIES, Sim = HH.Sim, HOUR = Sim.HOUR;
 
   var DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  var GIFT_DAYS = [1, 2, 3, 4, 5]; // day index (0 = Sunday) a new plant turns up
-  var POOL = ["snake", "fern", "succulent", "monstera", "calathea", "spider", "starter"];
+  // Housewarming doubles as the training: one lesson a day, each set up so it can't be missed (see LESSONS).
+  // Random plants turn up Monday, Tuesday and Thursday; Wednesday's monstera and Friday's big pothos are lessons.
+  var GIFT_DAYS = [1, 2, 4]; // day index (0 = Sunday) a random new plant turns up
+  var POOL = ["snake", "fern", "succulent", "calathea", "spider", "starter"];
 
   // Who likes sitting next to whom. One-way: a plant is upset by a neighbor it can't stand,
   // and grows faster next to one it likes. Real-ish where it can be (damp-lovers vs. desert plants).
@@ -50,6 +52,24 @@
   };
   Week.dayName = function (run) { return DAYS[run.day]; };
   Week.toGo = function (run) { var n = 6 - run.day; return n === 0 ? "Party tonight" : n === 1 ? "1 day to the party" : n + " days to the party"; };
+  // One lesson a day. {fig} is the fig's name. done() says when it's been done (for a little "nice" toast).
+  Week.LESSONS = [
+    { tool: "can", head: "Water and light", text: "Water whoever's thirsty with the can, and move plants into light they like." },
+    { tool: "trowel", head: "The trowel", text: "The cutting in the bottle grew roots overnight. <b>Pick up the trowel</b> (next to the can) <b>and tap the bottle</b> to pot it. Tap the trowel again to put it away.",
+      done: function (W) { return W.plants.some(function (p) { return p.species === "pothos" && !p.jar && !p.big; }); }, praise: "Potted. That's a real plant now. It knows." },
+    { tool: "pruners", head: "The pruners", text: "{fig} has a tired old leaf. <b>Pick up the pruners and tap {fig}</b> to snip it off. Tired leaves come with growing; trimming them gives a little boost.",
+      done: function (W, fig) { return fig && !(fig.tired > 0); }, praise: "Snipped. {fig} pretends it didn't notice. It noticed." },
+    { tool: null, head: "Neighbors", text: "A monstera just moved in, right next to {fig}. {fig} can't stand monsteras. <b>Drag one of them away</b> so they're not side by side. Open any plant to see who it likes and who it can't stand. Plants grow slower next to someone they hate, and faster next to a friend.",
+      done: function (W, fig, L) { var m = W.plants.filter(function (p) { return p.species === "monstera"; })[0]; return !fig || !m || Week.neighbors(W, fig, L).indexOf(m) < 0; }, praise: "Separated. The tension in the room drops by about 40%." },
+    { tool: "trowel", head: "Repotting", text: "{who}'s roots are poking out the bottom of the pot. <b>Pick up the trowel and tap {who}</b> to move it to a bigger pot. Plants stop growing when they outgrow their pot, until you repot them.",
+      done: function (W, fig, L, run) { var p = W.plants.filter(function (x) { return x.id === run.repotId; })[0]; return !p || p.pot > (run.repotPot || 0); }, praise: "Bigger pot. {who} has never had this much legroom." },
+    { tool: "pruners", head: "Cuttings", text: "Your coworker dropped off their overgrown pothos. <b>Pick up the pruners and tap it.</b> Nothing to trim, so you take a cutting instead. It goes in a jar and grows roots. That's how one plant becomes twelve.",
+      done: function (W, fig, L, run) { return (W.records.cuttings || 0) > (run.cutsBefore || 0); }, praise: "Cutting taken. You're one of those people now." },
+    { tool: null, head: "Party prep", text: "The party's tonight. Make sure nobody's thirsty or soggy, everyone's in light they like, and nobody's next to someone they hate. Anyone leaning toward the window? Open it and tap <b>Turn the pot</b>, so it stands up straight for the guests. When everything's set, the button up top turns green. Then <b>Start the party</b>." }
+  ];
+  Week.lesson = function (run) { return Week.LESSONS[run.day] || null; };
+  Week.lessonText = function (les, fig, which, who) { return (which === "praise" ? les.praise : les.text).replace(/\{fig\}/g, fig ? fig.name : "The fig").replace(/\{who\}/g, who || "The fig"); };
+
   Week.giftToday = function (run) { var i = run.giftAt.indexOf(run.day); return i >= 0 ? run.gifts[i] : null; };
 
   // Neighbors: plants in the same row with nothing between them. Layout-based, so it matches what's on screen.

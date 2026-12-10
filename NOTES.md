@@ -171,6 +171,20 @@ or pushing). Not yet checked on a real phone. Not on the home page.
   A pressed-and-held plant lifts a little with a shadow before you drag. Today's sill says how to move plants
   (drag, or the panel's Move with keys or a controller), and the first time you close an unsolved puzzle a tip says
   "Drag a plant to move it. Drop it on another plant to swap them." (once, `flags.dragTip`).
+- Dec 10, 2026: **Polish pass; Housewarming is now the training week** (owner: keep real hours for the long
+  mode; the short mode should double as training).
+  - One lesson a day, set up so it always happens: Sunday water and light; Monday the trowel (the bottle cutting
+    roots overnight); Tuesday the pruners (the fig gets a tired leaf); Wednesday neighbors (a monstera moves in
+    next to the fig, which can't stand it); Thursday repotting (the fig, or whoever's still in a small pot, outgrows
+    it); Friday cuttings (a coworker's overgrown pothos arrives); Saturday party prep, including turning pots.
+  - The lesson is boxed in each morning letter; the day chip up top is now a button that shows it again; a
+    "Lesson done" toast confirms it. Random gifts are Monday, Tuesday and Thursday only.
+  - Morning news and toasts now name the tools ("Repot it with the trowel"). The party letter calls it the
+    training week and points to the real-time windowsill and its daily puzzle.
+  - Share card re-rendered in the painted look (`tools/social.html` now loads the painted window and draws paper
+    cut-outs; same Edge command).
+  - Checked at 700x260: title, settings, menu, every Housewarming letter and the top bar. Manifest, icons and the
+    404 page were already in place and current.
 - Untested by hand: Today's sill on a phone, how hard days feel over a real week.
 
 ## Next / open

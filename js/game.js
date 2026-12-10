@@ -449,7 +449,7 @@
   function handleLiveEvents(evs) {
     evs.forEach(function (e) {
       var Pl = plantById(e.id); if (!Pl) return;
-      if (e.type === "rooted") { toast("A cutting has roots now. Tap its jar to pot it."); Snd.chime(); save(); }
+      if (e.type === "rooted") { toast("A cutting has roots now. Pot it with the trowel, or open its jar."); Snd.chime(); save(); }
       if (e.type === "leaf") { Pl.newLeaf = true; Pl.heard = null; world.records.leaves++; Snd.chime(); burstAt(Pl); save(); }
     });
   }
@@ -1335,21 +1335,22 @@
     world = Sim.newWorld(run.now);
     var now = run.now;
     Sim.addPlant(world, "fiddle", 0, { boxed: true, g: 1.6, m: 0.06, pot: 0 }); // the dim corner, on purpose
-    var J = Sim.addPlant(world, "pothos", 3, { jar: true, jarStart: now, rootAt: now + 40 * HOUR, rooted: 0, g: 0, m: 1 });
+    var J = Sim.addPlant(world, "pothos", 3, { jar: true, jarStart: now, rootAt: now + 20 * HOUR, rooted: 0, g: 0, m: 1 });
     J.name = "";
     letter("Housewarming",
       "<p>You just moved in. Your housewarming party is <b>Saturday night</b>, six days from now, and the windowsill is the first thing people will see.</p>" +
-      "<p>Each day, water whoever's thirsty, find everyone good light, and keep the peace. Some plants can't stand each other. When you're done for the day, tap <b>Next day</b>. No timers: a day lasts as long as you like.</p>" +
+      "<p>Each day you'll learn one new thing, from watering to cuttings, so by Saturday you know the whole job. When you're done for the day, tap <b>Next day</b>. No timers: a day lasts as long as you like.</p>" +
       "<p>Your first plant just arrived. <b>Tap the box to open it.</b></p>", { label: "Let's see it" });
   }
   function finishWeekIntro() {
     setTimeout(function () {
       var f = world.plants.filter(function (p) { return p.species === "fiddle"; })[0];
       letter("Good start", "<p>" + esc(f ? f.name : "The fig") + " is watered. But " + esc(f ? f.name : "the fig") + " is in the dimmest corner of the sill, and fiddle-leaf figs want bright light. <b>Drag " + esc(f ? f.name : "it") + " to the sunny middle</b> (or open it and tap Move).</p>" +
-        "<p>The pothos cutting in the bottle will have roots in a day or two. Then you can pot it.</p><p>That's Sunday. Tap <b>Next day</b>, up top, whenever you're ready.</p>", { label: "Got it" });
+        "<p>The pothos cutting in the bottle will have roots by tomorrow. Then you'll pot it.</p><p>That's Sunday. Tap <b>Next day</b>, up top, whenever you're ready. (Tap the day, up top, any time to see today's lesson again.)</p>", { label: "Got it" });
     }, 900);
   }
   function syncWeekHud(now) {
+    checkLesson();
     var chip = $("hwday"), b = $("nextb");
     chip.hidden = false;
     var dl = run.over ? "Saturday night" : Week.dayName(run) + " · " + Week.toGo(run).replace(" to the party", " left");
@@ -1385,11 +1386,11 @@
       if (e.type === "rootbound" && bound.indexOf(Pl) < 0) bound.push(Pl);
     });
     if (leafy.length) news.push(names(leafy) + (leafy.length === 1 ? " grew a new leaf." : " grew new leaves."));
-    rooted.forEach(function (Pl) { news.push("The " + HH.P.lower(SP[Pl.species].name) + " cutting has roots. Open it to pot it."); });
+    rooted.forEach(function (Pl) { news.push("The " + HH.P.lower(SP[Pl.species].name) + " cutting has roots. Pot it with the trowel."); });
     var now = run.now;
     var thirsty = world.plants.filter(function (Pl) { return !Pl.jar && Pl.m < Sim.DRY && Pl.species !== "snake" && Pl.species !== "succulent"; });
     if (thirsty.length) news.push(names(thirsty) + (thirsty.length === 1 ? " is thirsty." : " are thirsty."));
-    if (bound.length) news.push(names(bound) + (bound.length === 1 ? " has" : " have") + " outgrown " + (bound.length === 1 ? "its pot. Open it to repot." : "their pots. Open them to repot."));
+    if (bound.length) news.push(names(bound) + (bound.length === 1 ? " has" : " have") + " outgrown " + (bound.length === 1 ? "its pot. Repot it with the trowel." : "their pots. Repot them with the trowel."));
     var feuds = {};
     world.plants.forEach(function (Pl) {
       var soc = Week.social(world, Pl, L);
@@ -1408,12 +1409,66 @@
         body += "<p>" + esc(W.GIFTS[sp]) + "</p><p>Say hi to <b>" + esc(gift.name) + "</b>.</p>";
       }
     }
-    if (run.day === 6) body += "<p><b>The party's tonight.</b> Get everyone looking good, then tap <b>Start the party</b>.</p>";
+    gift = lessonSetup() || gift;
+    var les = Week.lesson(run);
+    if (les) body += '<div class="lesson"><b>Today: ' + esc(les.head) + "</b><p>" + W.salt(Week.lessonText(les, figOf(), null, whoOf())) + "</p></div>";
     Snd.paper();
     letter(Week.dayName(run) + " · " + Week.toGo(run), body, { label: gift ? "Hi, " + gift.name : "Okay" });
     if (gift) afterCountChange();
     S.dirty = true;
   }
+  // ---------- Housewarming lessons: set each day up so its lesson can't be missed ----------
+  function whoOf() { var p = run && plantById(run.repotId); return p ? p.name : null; }
+  function figOf() { return world.plants.filter(function (p) { return p.species === "fiddle"; })[0] || null; }
+  function lessonSetup() {
+    var fig = figOf(), now = run.now, added = null;
+    run.lessonTold = false;
+    if (run.day === 2 && fig) fig.tired = Math.max(1, fig.tired || 0);
+    if (run.day === 3) { // a monstera moves in next to the fig
+      var spot = null;
+      if (fig) {
+        var me = L.spots[fig.spot];
+        var near = Sim.spotsOpen(world).filter(function (sp) { var q = L.spots[sp]; return sp !== fig.spot && me && me.row !== "hook" && q.row === me.row && Math.abs(q.x - me.x) <= L.u * 1.6; });
+        spot = near.filter(function (sp) { return !Sim.at(world, sp); })[0];
+        if (spot == null && near.length) { // make room: the neighbor moves somewhere free
+          var occ = Sim.at(world, near[0]), to = Sim.bestSpot(world, occ.species);
+          if (to != null) { occ.spot = to; spot = near[0]; }
+        }
+      }
+      if (spot == null) spot = Sim.bestSpot(world, "monstera");
+      if (spot != null) {
+        added = Sim.addPlant(world, "monstera", spot, { g: 1.6, m: 0.7, pot: 0 });
+        added.name = defaultName("monstera");
+      }
+    }
+    if (run.day === 4) { // someone needs a bigger pot: the fig if it still can, otherwise whoever's in the smallest pot
+      var cand = world.plants.filter(function (p) { return !p.jar && !p.boxed && p.species !== "starter" && p.pot < 2; })
+        .sort(function (a, b) { return (b.species === "fiddle") - (a.species === "fiddle") || a.pot - b.pot; })[0];
+      if (cand) { run.repotId = cand.id; run.repotPot = cand.pot; cand.g = Math.max(cand.g, [2.5, 4.5][cand.pot]); }
+    }
+    if (run.day === 5) { // the coworker's overgrown pothos
+      run.cutsBefore = world.records.cuttings || 0;
+      var sp5 = Sim.bestSpot(world, "pothos");
+      if (sp5 != null) { added = Sim.addPlant(world, "pothos", sp5, { g: 4.2, m: 0.7, pot: 1, big: true }); added.name = defaultName("pothos"); }
+      else { var big = world.plants.filter(function (p) { return !p.jar && SP[p.species].cutting; }).sort(function (a, b) { return b.g - a.g; })[0]; if (big) { big.g = Math.max(big.g, 4.1); big.pot = Math.max(big.pot, 1); big.nextCut = 0; } }
+    }
+    return added; // nextDay shows the morning letter first, then any unlock
+  }
+  function showLesson() {
+    if (!run || run.over) return;
+    var les = Week.lesson(run); if (!les) return;
+    Snd.paper();
+    letter(Week.dayName(run) + ": " + les.head, "<p>" + W.salt(Week.lessonText(les, figOf(), null, whoOf())) + "</p>", { label: "Got it" });
+  }
+  function checkLesson() {
+    if (mode !== "week" || !run || run.over || run.lessonTold) return;
+    var les = Week.lesson(run);
+    if (!les || !les.done || !les.done(world, figOf(), L, run)) return;
+    run.lessonTold = true;
+    setTimeout(function () { toast("Lesson done. " + Week.lessonText(les, figOf(), "praise", whoOf()), 5000); Snd.chime(); }, 700);
+  }
+  $("hwday").addEventListener("click", showLesson);
+
   function names(list) {
     var n = list.map(function (p) { return p.name || "the cutting"; });
     return n.length < 3 ? n.join(" and ") : n.slice(0, -1).join(", ") + " and " + n[n.length - 1];
@@ -1432,7 +1487,7 @@
     var body = '<p class="stars" aria-label="' + R0.stars + ' out of 5">' + "★★★★★".slice(0, R0.stars) + '<span class="off">' + "★★★★★".slice(R0.stars) + "</span></p>" +
       "<p><b>" + esc(R0.title) + (/[.!?)]$/.test(R0.title) ? "" : ".") + "</b></p>" +
       '<div class="chat">' + R0.lines.map(function (x) { return '<div class="msg"><b>At the party</b>' + esc(x) + "</div>"; }).join("") + "</div>" +
-      '<p class="fine">That was the short version. <b>My windowsill</b>, on the title screen, is the long one: it runs on real hours, so plants grow while you\'re away and you check in a few times a day.</p>' +
+      '<p class="fine">That was the training week. You know the whole job now. <b>My windowsill</b>, on the title screen, is the real thing: it runs on real hours, so plants grow while you\'re away, and there\'s a new seating puzzle every day.</p>' +
       '<div class="acts"><button type="button" class="btn" data-act="shelfie">Plant shelfie</button></div>';
     letter("The party", body, { label: "Play again", fn: startWeek }, { label: "Try the real-time windowsill", fn: function () { leaveWeek(); start(false); } });
   }
