@@ -456,6 +456,36 @@
     return h;
   };
 
+  // ---------- tired leaves: old leaves gone yellow-brown, flopped over the pot rim, waiting for a trim ----------
+  var TIRED_SHAPE = { pothos: "heart", fiddle: "violin", fern: "lance", snake: "sword", succulent: "plump", monstera: "heart", calathea: "oval", spider: "lance" };
+  function tiredLeaf(ctx, x, y, ang, shape, len, wid) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+    leafPath(ctx, shape, len, wid);
+    R.paper(ctx);
+    leafPath(ctx, shape, len, wid);
+    R.ink(ctx, INK.yellow, 0.95); R.ink(ctx, INK.green, 0.18);
+    ctx.save(); ctx.clip();
+    leafPath(ctx, shape, len, wid); R.inkStroke(ctx, INK.pink, wid * 0.3, 0.6); R.inkStroke(ctx, INK.blue, wid * 0.12, 0.35);
+    ctx.restore();
+    leafPath(ctx, shape, len, wid); R.inkStroke(ctx, INK.blue, Math.max(1, wid * 0.05), 0.5);
+    if (shape !== "plump") {
+      ctx.beginPath(); ctx.moveTo(0, -len * 0.05); ctx.quadraticCurveTo(wid * 0.08, -len * 0.5, wid * 0.02, -len * 0.85);
+      R.paperStroke(ctx, Math.max(1, wid * 0.05), 0.6);
+    }
+    ctx.restore();
+  }
+  function drawTired(ctx, P, s, d) {
+    var n = Math.min(3, P.tired || 0);
+    if (!n || P.species === "starter") return;
+    var shape = TIRED_SHAPE[P.species] || "oval";
+    var sizes = { fern: [0.3, 0.07], spider: [0.3, 0.05], snake: [0.3, 0.1], succulent: [0.13, 0.1], fiddle: [0.2, 0.15], monstera: [0.2, 0.2], calathea: [0.2, 0.1], pothos: [0.13, 0.11] }[P.species] || [0.18, 0.12];
+    var spots = [[1, 0.5, 1.95], [-1, 0.5, 2.05], [1, 0.3, 2.45]];
+    for (var i = 0; i < n; i++) {
+      var p = spots[i];
+      tiredLeaf(ctx, p[0] * d.w * p[1], -d.h * 0.08, p[0] * p[2], shape, s * sizes[0], s * sizes[1]);
+    }
+  }
+
   // ---------- reaction effects ----------
   function glyphs(ctx, P, x, top, s, t, style) {
     var gy = top - s * 0.12;
@@ -595,6 +625,7 @@
     if (style === "bloated") ctx.scale(1.08, 1);
     if (style === "stretch") ctx.scale(0.9, 1.15);
     var h = DRAW[sp](ctx, P, s, rnd, A, t) || s * 0.5;
+    drawTired(ctx, P, s, d);
     ctx.restore();
     // fallen leaf on the sill (fiddle spiral)
     if (A.dropLeaf) leaf(ctx, x + d.w * 0.75, y - 2, 1.45, "violin", s * 0.16, s * 0.11);
@@ -605,5 +636,8 @@
     P._top = top;
   }
 
-  HH.P = { SPECIES: SPECIES, ORDER: ORDER, lightOK: lightOK, draw: draw, potDims: potDims, leaf: leaf, drawPot: drawPot };
+  // Lowercase a species name for mid-sentence use, keeping proper nouns (Boston).
+  function lower(n) { return n.toLowerCase().replace(/^boston/, "Boston"); }
+
+  HH.P = { lower: lower, SPECIES: SPECIES, ORDER: ORDER, lightOK: lightOK, draw: draw, potDims: potDims, leaf: leaf, drawPot: drawPot };
 })();

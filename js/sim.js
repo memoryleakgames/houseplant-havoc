@@ -8,6 +8,8 @@
   var POT_CAP = [2.5, 4.5, 6];
   var DRY = 0.12, SOGGY = 1.03, EXCESS_DRAIN_H = 3, GROWTH_CAP_H = 21 * 24;
   var GIFT_ORDER = ["snake", "fern", "succulent", "monstera", "calathea", "spider", "starter"];
+  var TIRED_EVERY = 0.9; // growth stages between tired leaves
+  var DIVIDES = { fern: 1, calathea: 1, snake: 1, succulent: 1, starter: 1 };
   var FUSS_SLOWS = { fiddle: 1, calathea: 1, spider: 1, snake: 1 };
 
   var Sim = { HOUR: HOUR, DRY: DRY, SOGGY: SOGGY, GIFT_ORDER: GIFT_ORDER };
@@ -49,7 +51,7 @@
       created: now, lastSeen: now, nextId: 1, plants: [],
       unlocked: { shelf: false, hook: false }, seen: [],
       gifts: { last: now, count: 0 },
-      records: { grown: 0, given: 0, cuttings: 0, repots: 0, leaves: 0 },
+      records: { grown: 0, given: 0, cuttings: 0, repots: 0, leaves: 0, trims: 0, splits: 0 },
       flags: { intro: false, persistAsked: false, cardOffered: false },
       journal: []
     };
@@ -105,10 +107,17 @@
       P.m = Math.max(0, P.m - h / sp.thirst);
       gain += h * rate * 0.5;
     }
+    if (P.boostUntil && now < P.boostUntil) gain *= 1.25;
     if (gain > 0) {
       var cap = Sim.capOf(P), before = P.g;
       P.g = Math.min(cap, P.g + gain);
       if (events && Math.floor(P.g) > Math.floor(before)) events.push({ type: "leaf", id: P.id });
+      // old leaves tire out as the plant grows (real: lower leaves yellow with age). Looks only; trimming is optional.
+      if (P.species !== "starter" && P.g >= 1.5) {
+        P.tiredAcc = (P.tiredAcc || 0) + (P.g - before);
+        var most = Math.min(3, Math.floor(P.g));
+        while (P.tiredAcc >= TIRED_EVERY) { P.tiredAcc -= TIRED_EVERY; if ((P.tired || 0) < most) P.tired = (P.tired || 0) + 1; }
+      }
       if (events && P.g >= cap && before < cap && Sim.isRootbound(P)) events.push({ type: "rootbound", id: P.id });
     }
     // plants slowly lean toward the window light; turning the pot flips it
@@ -190,6 +199,37 @@
     P.pot++;
     W.records.repots++;
     return true;
+  };
+
+  // Trim: snip off the tired leaves. A small growth boost after, nothing bad if you never do it.
+  Sim.canTrim = function (P) { return !P.jar && !P.boxed && (P.tired || 0) > 0; };
+  Sim.trim = function (W, P, now) {
+    if (!Sim.canTrim(P)) return null;
+    var n = P.tired;
+    P.tired = 0; P.tiredAcc = 0;
+    P.boostUntil = now + 12 * HOUR;
+    W.records.trims = (W.records.trims || 0) + n;
+    return { n: n };
+  };
+
+  // Divide: a big plant (or a busy starter) splits into two. Real for ferns, calatheas, snake plants and
+  // succulent offsets. Solves root-bound without a bigger pot.
+  Sim.canDivide = function (P) {
+    if (P.jar || P.boxed || !DIVIDES[P.species]) return false;
+    if (P.species === "starter") return P.g >= 3;
+    return P.g >= 3.5 && P.g >= Sim.capOf(P) - 0.0001;
+  };
+  Sim.divide = function (W, P, now) {
+    if (!Sim.canDivide(P)) return null;
+    var half = Math.max(P.species === "starter" ? 1.2 : 2, P.g * 0.55);
+    P.g = half;
+    P.tired = 0; P.tiredAcc = 0;
+    if (P.species !== "starter") P.fussUntil = Math.max(P.fussUntil || 0, now + HOUR);
+    W.records.splits = (W.records.splits || 0) + 1;
+    var spot = Sim.bestSpot(W, P.species);
+    if (spot == null) { W.records.given++; return { noroom: true }; }
+    var Q = Sim.addPlant(W, P.species, spot, { g: half * 0.85, m: Math.min(1, Math.max(0.6, P.m)), pot: P.species === "starter" ? 0 : Math.max(0, P.pot - 1) });
+    return { plant: Q };
   };
 
   Sim.canCut = function (P, now) {

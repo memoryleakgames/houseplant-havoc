@@ -75,6 +75,7 @@
     pop: function () { tone(220, 0.12, "sine", 0.25, 2.2); burst(0.08, 1200, 2, 0.1); },
     chime: function () { tone(784, 0.5, "sine", 0.12); setTimeout(function () { tone(1175, 0.6, "sine", 0.1); }, 110); },
     paper: function () { burst(0.22, 4200, 0.7, 0.07); },
+    snip: function () { burst(0.04, 5200, 3, 0.16); setTimeout(function () { burst(0.035, 6000, 3, 0.12); }, 90); setTimeout(function () { burst(0.15, 3000, 1.2, 0.06); }, 160); },
     tap: function () { tone(520, 0.06, "triangle", 0.08); },
     sad: function () { tone(330, 0.4, "triangle", 0.08, 0.7); },
     glorp: function () { tone(140, 0.25, "sine", 0.22, 1.8); setTimeout(function () { tone(260, 0.15, "sine", 0.15, 0.6); }, 160); }

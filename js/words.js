@@ -5,7 +5,7 @@
 
   var LINES = {
     pothos: {
-      happy: ["Hi! Hi. Hi! Just growing. You look great.", "I put out a new vine. It's going toward the TV. No reason.", "Honestly? Thriving. Love this for us.", "I'm basically unkillable, which is a lot of pressure on everyone else."],
+      happy: ["Hi! Hi. Hi! Just growing. You look great.", "I put out a new vine. It's going toward the TV. No reason.", "Honestly? Thriving. Love this for us.", "I'm basically unkillable, which is a lot of pressure on everyone else.", "I'm trailing toward the bookshelf. I've never read a book. I'd like to start.", "Somebody at work has a pothos too. We're basically related.", "Do you need anything? Water? Cuttings? I have so many cuttings.", "Grew an inch. Didn't even try. Sorry. Not sorry. Sorry.", "I'm in a group chat with six other pothos. It's just us saying \"thriving.\""],
       dry: ["I'm fine!! I'm just lying down for a sec!!", "Totally fine. A little floppy. Like, emotionally.", "Not to be dramatic but could I get a glass of water. Or a lake."],
       wet: ["heyyy. HEY. you're like my best friend. you know that?", "who put a pool in here. I love it. I'm texting my ex.", "hic. I'm not drunk, I'm hydrated. *hic*"],
       light: ["The vibes are a little off over here. I'm getting leggy. Like a teenager.", "I'll grow anywhere! But I'll grow sadder anywhere."],
@@ -15,7 +15,7 @@
       revived: ["And I'm back. Never left, really."]
     },
     fiddle: {
-      happy: ["I'm doing well. I think. Am I doing well? Don't answer that.", "My therapist says I should celebrate small wins. I grew a leaf. That's a small win.", "Please don't look at me directly, I'm photosynthesizing.", "I cost eighty dollars and I think about it every day."],
+      happy: ["I'm doing well. I think. Am I doing well? Don't answer that.", "My therapist says I should celebrate small wins. I grew a leaf. That's a small win.", "Please don't look at me directly, I'm photosynthesizing.", "I cost eighty dollars and I think about it every day.", "I read an article about fiddle-leaf figs. Don't read it. I'm begging you.", "I haven't dropped a leaf in a week. I'm scared to say that out loud. I just did.", "Some days I'm a statement piece. Some days I'm a cry for help in a nice pot.", "Is it hot in here? Is it cold? Is the window open? I'm fine. Sorry.", "I made a gratitude list. Light. Water. You. Not being moved."],
       dry: ["My edges are curling. That's a symptom of something. Probably everything.", "I'm parched and I've started catastrophizing. Those are related."],
       wet: ["Too much. Too much water. Too much everything. I'm dropping a leaf. It's a coping mechanism.", "I've got brown spots and a lot of feelings. I've booked a session."],
       light: ["It's dim over here and I'm spiraling about it. I need the sunny spot. I need it.", "I was promised bright, indirect light. I'm journaling about this."],
@@ -25,7 +25,7 @@
       revived: ["Okay. Breathing. Photosynthesizing. We're okay."]
     },
     fern: {
-      happy: ["Darling. The light in here is simply divine.", "I'm doing a one-fern show tonight. You're the audience.", "Every frond is a monologue. You're welcome."],
+      happy: ["Darling. The light in here is simply divine.", "I'm doing a one-fern show tonight. You're the audience.", "Every frond is a monologue. You're welcome.", "Mist me, darling. Not for the humidity. For the drama.", "I was in a hanging basket on a porch once. It was my breakout role.", "Tonight's performance: photosynthesis. Tickets are free. Applause is not.", "I've been told I have range. Mostly sideways.", "Every new frond is an encore nobody asked for. I do it anyway."],
       dry: ["I am... wilting... tell my story...", "I have drafted a will. You get the pot. The spider plant gets nothing.", "Water... the curtain... it falls..."],
       wet: ["I'm drowning. Literally. And figuratively. Mostly figuratively.", "A bit much on the water, darling. I'm soggy. Soggy is not a look."],
       light: ["This sun is HARSH. I'm a woodland creature. Put me somewhere moody.", "The spotlight is lovely for one scene, not the whole run. I'm fainting."],
@@ -35,7 +35,7 @@
       revived: ["I LIVE. Encore. Encore!"]
     },
     snake: {
-      happy: ["I'm good.", "I'm good, actually.", "Don't worry about me. Seriously, don't.", "I've set some boundaries and I've never looked better."],
+      happy: ["I'm good.", "I'm good, actually.", "Don't worry about me. Seriously, don't.", "I've set some boundaries and I've never looked better.", "Water me in a month. Or don't. I'll know either way.", "I've unsubscribed from everything. I've never felt better.", "My screen time is zero. I'm a plant.", "People call me low-maintenance. I call it having a life.", "Same as last time. Which was good."],
       dry: ["Thriving. Don't touch me.", "This is exactly how I like it. Bone dry. Like my humor.", "I could go another month. Watch me."],
       wet: ["I said I was FINE.", "I did not ask for this. I am going to be soft and yellow about it and it's your fault. No, it's fine. It's FINE.", "Water. Again. Do you water your rocks too?"],
       fussed: ["I was already damp. I'm choosing to be ornery about this.", "This is my boundary. You're on it."],
@@ -44,7 +44,7 @@
       revived: ["Fine."]
     },
     succulent: {
-      happy: ["Sun on my face. No notes.", "I'm on a cleanse. It's just sunlight. It's always been just sunlight.", "Minimalism isn't a style. It's a lifestyle. I own three possessions."],
+      happy: ["Sun on my face. No notes.", "I'm on a cleanse. It's just sunlight. It's always been just sunlight.", "Minimalism isn't a style. It's a lifestyle. I own three possessions.", "I'm in my quiet era.", "Breathe in. Sun. Breathe out. More sun.", "I've got a little rosette going. It's not a flex. It's a little bit of a flex.", "I drink every two weeks and I feel amazing about it.", "Gratitude journal, day 40: the window. Same as day 1. No notes."],
       dry: ["Dry is my natural state. Namaste.", "I could go weeks. I'm not being brave, I'm a desert."],
       wet: ["Why am I puffy. Why am I translucent. Is this brunch? Did we do bottomless mimosas?", "Please stop watering me. I'm begging. Lovingly. Namaste. Stop."],
       light: ["I'm stretching toward the window. It's called a sun salutation. It's also a cry for help.", "It's dim over here. I'm getting tall and weird. This is not the vibe."],
@@ -53,7 +53,7 @@
       revived: ["Balance restored."]
     },
     monstera: {
-      happy: ["Can you get my good side? Both sides are my good side.", "New split just dropped. Link in bio.", "I'm not saying I'm the main character. I'm saying the camera found me."],
+      happy: ["Can you get my good side? Both sides are my good side.", "New split just dropped. Link in bio.", "I'm not saying I'm the main character. I'm saying the camera found me.", "Golden hour is in three hours. Pencil me in.", "I'm not tall, I'm aspirational.", "Brand deal idea: me, the window, nothing else. Clean. Minimal. Iconic.", "Every leaf is a post. Some leaves are a carousel.", "Morning routine: unfurl, pose, refresh the comments."],
       dry: ["posting a sad selfie. no caption. they'll know.", "Drooping. For the aesthetic. Mostly."],
       wet: ["some people... know who they are. that's all I'll say.", "not me being overwatered in this economy", "taking a break from socials. (I'm turned away from you. That's the break.)"],
       light: ["No splits. No splits means no content. I'm pivoting to a podcast.", "It's too dim for my brand. Sunny spot, please."],
@@ -63,7 +63,7 @@
       revived: ["We're so back."]
     },
     calathea: {
-      happy: ["I'm fine. Just don't look at me, breathe near me or use tap water.", "I fold my leaves up at night. It's called boundaries.", "I need filtered water, 60% humidity and a little bit of respect."],
+      happy: ["I'm fine. Just don't look at me, breathe near me or use tap water.", "I fold my leaves up at night. It's called boundaries.", "I need filtered water, 60% humidity and a little bit of respect.", "Today is a good day. Don't change anything. Don't even blink.", "I moved my leaves three inches today. You didn't notice. Typical.", "Filtered water. Room temperature. Gently. Thank you.", "I'm patterned on purpose. Like a wallpaper with opinions.", "Feeling okay. Tentatively. Ask me again at 4 p.m."],
       dry: ["My edges are crispy. I'm not mad. I'm writing a note about it.", "Per my last leaf, I'm thirsty."],
       wet: ["I'm limp. I'm canceling all my plans. I didn't have plans. I'm canceling them anyway.", "Too wet. I'm going to need a minute. Possibly a week."],
       light: ["Direct sun? On these patterns? I'm fading. Put me somewhere soft.", "This light is giving interrogation room."],
@@ -74,7 +74,7 @@
       night: ["Leaves up. Do not disturb."]
     },
     spider: {
-      happy: ["Hi, sorry, the babies are everywhere, it's been a day.", "I had six kids this month. I need a nap and a glass of wine.", "Free babies! Please. Take one. Take two."],
+      happy: ["Hi, sorry, the babies are everywhere, it's been a day.", "I had six kids this month. I need a nap and a glass of wine.", "Free babies! Please. Take one. Take two.", "The babies are napping. Speak in whispers. Grow in whispers.", "I counted the babies. I lost count. That's fine. That's normal.", "Someone at the plant swap called me \"prolific.\" I cried in the car.", "I've got a runner going toward the couch. Don't ask me where it thinks it's going.", "Me time is when the babies are asleep. That was it. It's over."],
       dry: ["My tips are brown and I haven't showered in a week. Water, please.", "Mommy needs juice."],
       wet: ["Brown tips again. I'm going to lie down. Wake me when they're in college.", "Too much water. Now I'm soggy AND exhausted."],
       light: ["It's a little dark in here. I'm pale. I look like I just had six kids. I did."],
@@ -84,10 +84,9 @@
       revived: ["Okay. Okay. We're okay. Everybody grab your shoes."]
     },
     starter: {
-      happy: ["Glorp.", "I am bubbling. I am thinking. I am... bread?", "You started me during a very strange spring. I have not forgotten."],
+      happy: ["Glorp.", "I am bubbling. I am thinking. I am... bread?", "You started me during a very strange spring. I have not forgotten.", "I have a name now. You gave me a name. That was a mistake. I love it.", "Bubble. Bubble. (Thinking.)", "I'm the reason you own a kitchen scale.", "Rising to the occasion. Literally. It's all I do.", "Have you heard of the Great Bread Spring? I was there."],
       dry: ["Hungry. There's liquid on top of me. It's called hooch. I'm brooding in it.", "Feed me. Flour and water. Or affection. Mostly flour."],
       wet: ["Overfed. I have escaped the jar. I am everywhere now.", "Too much! I'm rising! I can't stop! Is this what ambition feels like?"],
-      rootbound: [""],
       newleaf: ["I have grown... a thought."],
       revived: ["Glorp! (Thank you.)"]
     }
@@ -135,7 +134,26 @@
     "You finally used the moisture meter. It says {n}. You feel very official."
   ];
 
-  var W = { LINES: LINES, CHAT: CHAT, GIFTS: GIFTS, UNLOCKS: UNLOCKS, GIVEAWAY: GIVEAWAY, METER: METER };
+  var TRIM = {
+    pothos: ["Oh, that one? That was my old leaf. Bye, buddy! You were great!", "Trimmed! I feel lighter. I feel like a new vine. I am a new vine."],
+    fiddle: ["You cut it. Good. It was bothering me. I didn't want to bring it up.", "Okay. Okay. That's healthy. Letting go is healthy. My therapist will be so proud."],
+    fern: ["Snip the old fronds, darling. A star never shows a dull frond.", "Out with the brown! That frond was never ready for its close-up."],
+    snake: ["Fine. It was old. I was going to drop it myself.", "Thanks. Don't make it a whole thing."],
+    succulent: ["Shedding the old me. Literally. Namaste.", "Releasing what no longer serves me, which was a crunchy leaf."],
+    monstera: ["Cropped out. Thank you. That leaf was not on brand.", "Glow-up complete. Before and after, please."],
+    calathea: ["You touched my leaves. Gently, though. I'll allow it this time.", "The brown edges are gone. I feel seen. Briefly. Stop looking now."],
+    spider: ["You cleaned up after me? Nobody cleans up after me. Thank you.", "Brown tips gone. That's the closest I've come to a spa day in years."]
+  };
+
+  var SPLIT = {
+    fern: ["Two ferns! A double act! I get top billing.", "We split the stage. It's called a revival."],
+    calathea: ["You divided me without asking. I'm folding up. Both of me are folding up.", "Two of us now. Twice the boundaries."],
+    snake: ["Split up. Amicably. We're still good.", "Two snake plants. Same energy. Twice the not caring."],
+    succulent: ["A pup! It's an offset. I made a tiny me, and I'm at peace.", "My offset is moving out. I'm proud. I'm also stretching. Unrelated."],
+    starter: ["Half of me is in a new jar. We share memories. We share flour.", "I have split. There are two of us now. The bread will rise twice."]
+  };
+
+  var W = { TRIM: TRIM, SPLIT: SPLIT, LINES: LINES, CHAT: CHAT, GIFTS: GIFTS, UNLOCKS: UNLOCKS, GIVEAWAY: GIVEAWAY, METER: METER };
 
   W.pick = function (arr, seed) {
     if (!arr || !arr.length) return "";
@@ -144,7 +162,7 @@
   };
 
   W.fill = function (s, P) {
-    return String(s).replace(/\{name\}/g, P ? P.name : "").replace(/\{kind\}/g, P ? HH.P.SPECIES[P.species].name.toLowerCase() : "plant");
+    return String(s).replace(/\{name\}/g, P ? P.name : "").replace(/\{kind\}/g, P ? HH.P.lower(HH.P.SPECIES[P.species].name) : "plant");
   };
 
   // What a plant says right now.

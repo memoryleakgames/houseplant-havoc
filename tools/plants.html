@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Plant design sheet · Houseplant Havoc</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --paper: #FAF7F0; --print: #F4EEDF; --ink: #1E2328; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 400 15px/1.45 Rubik, system-ui, sans-serif; }
+  header { padding: 24px max(16px, 4vw) 8px; }
+  h1 { font-weight: 800; font-size: 28px; margin: 0 0 4px; }
+  header p { margin: 0 0 12px; max-width: 70ch; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .bar a, .bar button { font: 700 14px Rubik, sans-serif; color: var(--ink); background: #fff; border: 3px solid #000; box-shadow: 3px 3px 0 #000; padding: 6px 12px; cursor: pointer; text-decoration: none; }
+  .bar button[aria-pressed="true"] { background: #22AA3A; }
+  main { padding: 8px max(16px, 4vw) 48px; }
+  section { background: #fff; border: 3px solid #000; box-shadow: 5px 5px 0 #000; margin: 22px 0; padding: 14px 16px 10px; }
+  h2 { font-weight: 800; font-size: 22px; margin: 0; }
+  .latin { font-style: italic; font-weight: 400; font-size: 15px; color: #4C5966; margin-left: 6px; }
+  .who { margin: 4px 0 6px; max-width: 80ch; }
+  .facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; }
+  .facts li { border: 2px solid #000; padding: 1px 8px; font-size: 13px; font-weight: 500; background: #EFE7D3; }
+  h3 { font: 700 13px Rubik, sans-serif; text-transform: none; margin: 10px 0 4px; color: #4C5966; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; padding-bottom: 6px; }
+  @media (max-width: 700px) { .row { flex-wrap: nowrap; overflow-x: auto; } }
+  figure { margin: 0; flex: 0 0 auto; text-align: center; }
+  canvas { display: block; width: 164px; height: 180px; background: var(--print); border: 2px solid #000; }
+  figcaption { font-size: 12.5px; font-weight: 500; margin-top: 3px; max-width: 164px; }
+  figcaption small { display: block; font-weight: 400; color: #4C5966; }
+  @media (max-width: 600px) { canvas { width: 118px; height: 140px; } figcaption { max-width: 118px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Houseplant Havoc: plant design sheet</h1>
+  <p>Every plant in the game, drawn by the game's own code: six growth stages, then each mood and care moment.
+    Nothing here is a mock-up. Change the drawing code and this sheet changes with it.</p>
+  <div class="bar">
+    <button id="anim" type="button" aria-pressed="true">Animation on</button>
+    <button id="night" type="button" aria-pressed="false">Night</button>
+  </div>
+</header>
+<main id="sheet"></main>
+
+<script src="../js/riso.js"></script>
+<script src="../js/plants.js"></script>
+<script>
+(function () {
+  var SP = HH.P.SPECIES;
+  var ABOUT = {
+    pothos: "Golden-retriever friend who says yes to everything. Basically unkillable, a little smug about it. Gets sloppy-drunk when overwatered.",
+    fiddle: "Anxious overachiever in therapy. Cost eighty dollars and thinks about it daily. Drops a leaf when moved.",
+    fern: "Theater kid. Faints and drafts a will when dry. Every frond is a monologue.",
+    snake: "Stoic, sets boundaries, \"I'm good, actually.\" Thrives on neglect and gets ornery if you fuss.",
+    succulent: "Desert wellness minimalist. Begs you to stop watering it. Stretches toward the window in low light.",
+    monstera: "Influencer. Every new leaf is a post. No splits in low light means no content.",
+    calathea: "High-maintenance and sensitive. Folds its leaves up at night (a real prayer-plant move).",
+    spider: "Overwhelmed millennial parent. Has babies on runners, constantly.",
+    starter: "Pandemic hobby, now sentient. Not technically a plant. Lives on the sill anyway."
+  };
+  var STAGES = [[0.3, "Sprout"], [1, "Stage 1"], [2, "Stage 2"], [3, "Stage 3"], [4.5, "Stage 4"], [6, "Fully grown"]];
+  var LIGHT = { bright: "Bright light", soft: "Soft light", medium: "Medium light", any: "Any light" };
+  var CAN_SPLIT = { fern: 1, calathea: 1, snake: 1, succulent: 1, starter: 1 };
+  var REACT = { flop: "flops", sloppy: "sloppy drunk", leggy: "gets leggy", hearts: "loves it", curl: "curled edges", spiral: "spirals, drops a leaf",
+    faint: "faints", soggy: "soggy", sparkle: "loves the audience", smug: "smug (sunglasses)", ornery: "ornery", zen: "zen", bloated: "bloated",
+    stretch: "stretches", nosplit: "no splits", vague: "vagueposts", flash: "wants a photo", crispy: "crispy edges", limp: "limp", pale: "pale",
+    fold: "folds up", tips: "brown tips", cry: "babies cry", hooch: "hooch on top", overflow: "overflows" };
+
+  var cells = [], sheet = document.getElementById("sheet");
+  var night = false, animate = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function base(sp, g) {
+    return { species: sp, g: g, pot: g < 2.5 ? 0 : g < 4.5 ? 1 : 2, m: 0.6, seed: 4242 + sp.length * 97, state: null, lean: 0, tired: 0 };
+  }
+  function cell(row, P, label, sub, extra) {
+    var f = document.createElement("figure");
+    var c = document.createElement("canvas");
+    f.appendChild(c);
+    var cap = document.createElement("figcaption");
+    cap.textContent = label;
+    if (sub) { var sm = document.createElement("small"); sm.textContent = sub; cap.appendChild(sm); }
+    f.appendChild(cap);
+    row.appendChild(f);
+    var o = { c: c, P: P, extra: extra || {}, row: row };
+    cells.push(o);
+    return o;
+  }
+
+  HH.P.ORDER.forEach(function (sp) {
+    var S = SP[sp];
+    var sec = document.createElement("section");
+    sec.innerHTML = "<h2>" + S.name + '<span class="latin">' + S.latin + "</span></h2>";
+    var who = document.createElement("p"); who.className = "who"; who.textContent = ABOUT[sp]; sec.appendChild(who);
+    var facts = document.createElement("ul"); facts.className = "facts";
+    var thirst = S.thirst < 48 ? Math.round(S.thirst) + " hours" : Math.round(S.thirst / 24 * 10) / 10 + " days";
+    [(sp === "starter" ? "Hungry after " : "Thirsty after ") + thirst, sp === "starter" ? "Any spot but the hook" : LIGHT[S.light],
+      S.cutting ? "Cuttings: yes" : "Cuttings: no", CAN_SPLIT[sp] ? (sp === "starter" ? "Can split off a jar" : "Can be split in two") : "Can't be split",
+      "Grows a stage every " + S.stageH + " happy hours"].forEach(function (t) { var li = document.createElement("li"); li.textContent = t; facts.appendChild(li); });
+    sec.appendChild(facts);
+
+    var h = document.createElement("h3"); h.textContent = "Growth"; sec.appendChild(h);
+    var grow = document.createElement("div"); grow.className = "row"; sec.appendChild(grow);
+    STAGES.forEach(function (st) {
+      var P = base(sp, st[0]);
+      cell(grow, P, st[1], sp === "starter" ? "" : ["Small pot", "Medium pot", "Big pot"][P.pot]);
+    });
+
+    h = document.createElement("h3"); h.textContent = "Moods and care"; sec.appendChild(h);
+    var mood = document.createElement("div"); mood.className = "row"; sec.appendChild(mood);
+    var G = 3.6;
+    function m(label, set, sub) { var P = base(sp, G); for (var k in set) P[k] = set[k]; cell(mood, P, label, sub); }
+    m("Happy", {});
+    m(sp === "starter" ? "Hungry" : "Too dry", { state: "dry", m: 0 }, REACT[S.react.dry]);
+    m(sp === "starter" ? "Overfed" : "Too wet", { state: "wet", m: 1.35 }, REACT[S.react.wet]);
+    if (S.react.light) m("Wrong light", { state: "light" }, REACT[S.react.light]);
+    if (S.react.fussed) m("Moved or fussed", { state: "fussed" }, REACT[S.react.fussed]);
+    if (sp === "calathea") m("Night", { _night: true }, "folds up");
+    if (sp !== "starter") {
+      m("Tired old leaves", { tired: 3 }, "ready for a trim");
+      m("Root-bound", { g: 2.5, pot: 0, rootbound: true }, CAN_SPLIT[sp] ? "repot or split" : "needs a bigger pot");
+      m("Leaning", { lean: 1 }, "turn the pot");
+      if (sp === "pothos" || sp === "spider") m("On the hook", { hanging: true, g: 4.5, pot: 1 }, "hanging spot");
+      if (S.cutting) {
+        cell(mood, { species: sp, jar: true, rooted: 0.25, seed: 3 }, "Cutting in a jar", "rooting");
+        cell(mood, { species: sp, jar: true, rooted: 1, seed: 3 }, "Cutting, rooted", "ready to pot");
+      }
+    }
+    sheet.appendChild(sec);
+  });
+
+  // Fit: measure each drawing once, then give every cell in a row the same scale so sizes compare.
+  var probe = document.createElement("canvas"); probe.width = probe.height = 700;
+  var pg = probe.getContext("2d", { willReadFrequently: true });
+  function measure(P) {
+    pg.setTransform(1, 0, 0, 1, 0, 0); pg.clearRect(0, 0, 700, 700);
+    HH.P.draw(pg, P, 350, 520, 100, 0, { night: !!P._night, cutout: true });
+    var d = pg.getImageData(0, 0, 700, 700).data, x0 = 700, x1 = 0, y0 = 700, y1 = 0;
+    for (var y = 0; y < 700; y += 2) for (var x = 0; x < 700; x += 2) if (d[(y * 700 + x) * 4 + 3] > 20) {
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    return { l: 350 - x0, r: x1 - 350, t: 520 - y0, b: y1 - 520 };
+  }
+  var rows = new Map();
+  cells.forEach(function (o) { o.box = measure(o.P); if (!rows.has(o.row)) rows.set(o.row, []); rows.get(o.row).push(o); });
+  function layout() {
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    rows.forEach(function (list) {
+      var cw = list[0].c.clientWidth, ch = list[0].c.clientHeight, k = Infinity;
+      list.forEach(function (o) {
+        var b = o.box, w = b.l + b.r, hh = b.t + b.b;
+        k = Math.min(k, (cw * 0.9) / w, (ch * 0.88) / hh);
+      });
+      list.forEach(function (o) {
+        o.c.width = Math.round(cw * dpr); o.c.height = Math.round(ch * dpr);
+        o.s = 100 * k; o.dpr = dpr; o.x = cw / 2 + (o.box.l - o.box.r) * k / 2; o.y = ch * 0.07 + o.box.t * k + (ch * 0.86 - (o.box.t + o.box.b) * k) * 0.5;
+      });
+    });
+  }
+  function paint(t) {
+    cells.forEach(function (o) {
+      var g = o.c.getContext("2d");
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, o.c.width, o.c.height);
+      g.setTransform(o.dpr, 0, 0, o.dpr, 0, 0);
+      HH.P.draw(g, o.P, o.x, o.y, o.s, t, { night: night || !!o.P._night, cutout: true });
+    });
+  }
+  layout();
+  var last = 0;
+  function frame(ts) {
+    if (animate && ts - last > 50) { last = ts; paint(ts / 1000); }
+    requestAnimationFrame(frame);
+  }
+  paint(0.5);
+  requestAnimationFrame(frame);
+  var rt; addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(function () { layout(); paint(performance.now() / 1000); }, 150); });
+  var ab = document.getElementById("anim"), nb = document.getElementById("night");
+  ab.setAttribute("aria-pressed", animate); ab.textContent = animate ? "Animation on" : "Animation off";
+  ab.onclick = function () { animate = !animate; ab.setAttribute("aria-pressed", animate); ab.textContent = animate ? "Animation on" : "Animation off"; };
+  nb.onclick = function () { night = !night; nb.setAttribute("aria-pressed", night); paint(performance.now() / 1000); };
+})();
+</script>
+</body>
+</html>

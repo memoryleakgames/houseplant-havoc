@@ -748,7 +748,10 @@
       else c.push(["good", { bright: "Loves this light", soft: "Likes the softer light", medium: "Light is fine", any: "Fine in any light" }[sp.light]]);
     }
     if (st === "fussed") c.push(["info", "Still adjusting"]);
-    if (Sim.isRootbound(Pl)) c.push(["warn", "Root-bound: needs a bigger pot"]);
+    if (Sim.isRootbound(Pl)) c.push(["warn", Sim.canDivide(Pl) ? "Root-bound: bigger pot, or split it" : "Root-bound: needs a bigger pot"]);
+    else if (Sim.canDivide(Pl)) c.push(["info", Pl.species === "starter" ? "Big enough to share" : "Big enough to split"]);
+    if (Pl.tired) c.push(["info minor", Pl.tired === 1 ? "One tired old leaf" : Pl.tired + " tired old leaves"]);
+    if (Pl.boostUntil && now < Pl.boostUntil) c.push(["good minor", "Freshly trimmed"]);
     if (Math.abs(Pl.lean || 0) > 0.7 && !feed) c.push(["info minor", "Leaning toward the light"]);
     var stage = Math.floor(Pl.g);
     c.push(["minor", ["Sprout", "Seedling", "Young", "Growing", "Leafy", "Big", "Huge"][Math.min(6, stage)]]);
@@ -787,7 +790,7 @@
     if (!Pl) { closePanel(); return; }
     var now = Date.now(), sp = SP[Pl.species];
     $("pname").textContent = Pl.name || sp.name;
-    $("pkind").innerHTML = (Pl.jar ? "A " + sp.name.toLowerCase() + " cutting · " : sp.name + " · ") + "<i>" + sp.latin + "</i>";
+    $("pkind").innerHTML = (Pl.jar ? "A " + HH.P.lower(sp.name) + " cutting · " : sp.name + " · ") + "<i>" + sp.latin + "</i>";
     var chips = statusChips(Pl, now);
     var html = chips.map(function (c) { return '<span class="chip ' + c[0] + '">' + c[1] + "</span>"; }).join("");
     if ($("pstatus").innerHTML !== html) $("pstatus").innerHTML = html;
@@ -802,13 +805,15 @@
       return;
     }
     if (Sim.isRootbound(Pl)) acts.appendChild(actButton("Repot (bigger pot)", function () { repot(Pl); }, "go"));
+    if (Sim.canDivide(Pl)) acts.appendChild(actButton(Pl.species === "starter" ? "Split off a jar" : "Split in two", function () { divide(Pl); }, Sim.isRootbound(Pl) ? "" : "go"));
+    if (Sim.canTrim(Pl)) acts.appendChild(actButton(Pl.tired > 1 ? "Trim old leaves" : "Trim old leaf", function () { trim(Pl); }));
     if (Pl.species !== "starter") acts.appendChild(actButton("Turn the pot", function () { turn(Pl); }));
     if (Sim.canCut(Pl, now)) acts.appendChild(actButton("Take a cutting", function () { cutting(Pl); }));
     acts.appendChild(actButton("Move", function () { startMove(Pl); }));
     acts.appendChild(actButton(Pl.species === "starter" ? "Check the bubbles" : "Moisture meter", function () { meter(Pl); }));
     acts.appendChild(actButton("Give away", function () { giveAwayAsk(Pl); }));
   }
-  function sigOf(Pl, now) { return [Pl.id, Pl.jar, Pl.rooted >= 1, Sim.isRootbound(Pl), Sim.canCut(Pl, now), Pl.pot].join("|"); }
+  function sigOf(Pl, now) { return [Pl.id, Pl.jar, Pl.rooted >= 1, Sim.isRootbound(Pl), Sim.canCut(Pl, now), Pl.pot, Pl.tired || 0, Sim.canDivide(Pl)].join("|"); }
 
   function closePanel() { $("panel").hidden = true; panelFor = null; refreshPanel.sig = null; }
   $("pclose").addEventListener("click", closePanel);
@@ -825,6 +830,29 @@
     Snd.pop(); burstAt(Pl);
     toast(W.pick([Pl.name + " has a bigger pot. Room to grow, and to have feelings about it.", "Repotted. There's soil everywhere. That's how you know it went well.", Pl.name + " is in a bigger pot. It's like moving out of a studio apartment."]), 4500);
     refreshPanel.sig = null; refreshPanel();
+    save();
+  }
+  function trim(Pl) {
+    var r = Sim.trim(world, Pl, Date.now());
+    if (!r) return;
+    Snd.snip(); burstAt(Pl);
+    toast(Pl.name + ": “" + W.fill(W.pick(W.TRIM[Pl.species] || W.TRIM.pothos), Pl) + "”", 4500);
+    refreshPanel.sig = null; refreshPanel();
+    save();
+  }
+  function divide(Pl) {
+    var r = Sim.divide(world, Pl, Date.now());
+    if (!r) return;
+    Snd.pop(); burstAt(Pl);
+    var line = W.fill(W.pick(W.SPLIT[Pl.species]), Pl);
+    if (r.noroom) {
+      toast(line + " No room on the sill, so the other half went to a friend. " + W.fill(W.pick(W.GIVEAWAY), Pl), 6500);
+      refreshPanel.sig = null; refreshPanel();
+      save(); return;
+    }
+    toast(line, 5000);
+    closePanel();
+    askName(r.plant, true, function () { afterCountChange(); });
     save();
   }
   function cutting(Pl) {
@@ -880,7 +908,7 @@
   }
   function askName(Pl, fresh, after) {
     nameFor = Pl.id; nameAfter = after || null;
-    $("namelabel").textContent = fresh ? "Name your new " + SP[Pl.species].name.toLowerCase() : "Rename " + (Pl.name || "your plant");
+    $("namelabel").textContent = fresh ? "Name your new " + HH.P.lower(SP[Pl.species].name) : "Rename " + (Pl.name || "your plant");
     var input = $("nameinput");
     input.value = Pl.name || defaultName(Pl.species);
     var chips = $("namechips"); chips.innerHTML = "";
@@ -1087,7 +1115,7 @@
     $("jlist").innerHTML = html;
     var rc = world.records;
     var days = Math.max(1, Math.round((Date.now() - world.created) / (24 * HOUR)));
-    $("jrec").textContent = "Day " + days + " of plant parenthood. Plants grown: " + rc.grown + ". New leaves: " + rc.leaves + ". Cuttings taken: " + rc.cuttings + ". Given away: " + rc.given + ". Repots: " + rc.repots + ".";
+    $("jrec").textContent = "Day " + days + " of plant parenthood. Plants grown: " + rc.grown + ". New leaves: " + rc.leaves + ". Cuttings taken: " + rc.cuttings + ". Given away: " + rc.given + ". Repots: " + rc.repots + ". Splits: " + (rc.splits || 0) + ". Old leaves trimmed: " + (rc.trims || 0) + ".";
     $("journal").hidden = false;
   });
   $("jclose").addEventListener("click", function () { $("journal").hidden = true; });

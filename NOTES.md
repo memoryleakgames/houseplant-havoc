@@ -53,6 +53,24 @@ or pushing). Not yet checked on a real phone. Not on the home page.
     pour, Back, Esc order (can first, then menu), menu focus, help, mute, Move, Start menu, TV text, 700x260 title.
     Not tested with a real controller or on a TV.
 
+- Dec 10, 2026: more care, more words (owner picked "trim + split + writing top-up"; pests can come in v1.1 if wanted,
+  feeding skipped). Rule kept: **watering is the only need.** The rest are optional things you can see on the plant,
+  never a to-do list, never a penalty for skipping.
+  - **Trim:** old leaves tire out as a plant grows (one per ~0.9 stage, up to 3, never on the starter). They're drawn
+    yellow with brown edges, flopped over the pot rim. "Trim old leaves" in the panel snips them: snip sound, a line
+    from the plant, and 12 hours of growth at 1.25x. Fields `P.tired`, `P.tiredAcc`, `P.boostUntil`; `records.trims`.
+  - **Split:** fern, calathea, snake plant and succulent split in two once full for their pot (medium or big pot);
+    the starter "splits off a jar" from stage 3. The original keeps its pot at about half size, the new one goes in
+    the next pot down at the best free spot and gets named. No room: the other half goes to a friend. `records.splits`.
+    This gives the fern and calathea (no cuttings) a way to make more plants.
+  - Writing: 5 more everyday lines per plant (8 to 9 each now), trim lines for 8 plants, split lines for 5.
+  - Species names keep "Boston" capitalized mid-sentence (`HH.P.lower`).
+  - `tools/plants.html`: the plant design sheet. Every species at 6 growth stages, then each mood, tired leaves,
+    root-bound, leaning, hanging and jar cuttings, drawn live by `js/plants.js`. Private copy for the owner:
+    https://claude.ai/artifact/A3djCwdghdE1o2AjgBYB81 (staged from the notes folder `hh-sheet/`).
+  - Tested in the browser at 800x450 and 700x260: trim, split (fern and starter), naming, save and reload, tired leaves
+    accruing over 120 hours away. Not tested on a phone.
+
 ## Next / open
 
 - Owner: play it; paint the Gemini backgrounds (prompt below); then list them in `ART.files` in `js/scene.js` and
