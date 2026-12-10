@@ -111,6 +111,25 @@ or pushing). Not yet checked on a real phone. Not on the home page.
     screens.
   - Tested at 800x450, 700x260 and 390x844: a fresh game through watering to "all good", an old save picking up
     goals, the pot picker, and all four decor pieces. Not yet on a phone.
+- Dec 10, 2026: **Housewarming, the short mode** (owner: "a version that plays through some arc in a few
+  minutes … long term mode should be separate"). The title screen now leads with *Housewarming · 5 minutes*;
+  *My windowsill · real time* is the long game, unchanged apart from clearer real-hours wording.
+  - One week, Sunday to Saturday. Time stands still during a day; **Next day** jumps the plants 24 hours with the
+    same sim (`clock()` in `js/game.js` is the run's clock in this mode, `Date.now()` otherwise). No timers.
+  - Sunday: the fig arrives boxed in the dim corner (unbox, name, water, move it to the light), plus the coworker's
+    pothos cutting, which roots by Tuesday. Monday to Friday: one gift a day, shuffled from the other seven kinds.
+    Each morning a letter with overnight news (new leaves, roots, thirst, newly outgrown pots, new leaning, feuds).
+  - **Neighbors** (`js/week.js`, this mode only): each kind likes or can't stand certain others (fern vs. snake
+    plant, calathea vs. starter …). Neighbors are plants next to each other in the same row on screen. A plant next
+    to one it can't stand grows at half speed and leaves a note; next to one it likes, 1.35x. Shown as chips.
+  - **Saturday night party:** dusk, a burst on every plant, then stars (1 to 5), a title, and guest reactions
+    in the chat style, with Play again, a plant shelfie, and "Try the real-time windowsill". Only the best stars
+    are saved (`ml.hh.week.best`); a run itself isn't saved. Your real-time windowsill is kept aside, untouched.
+  - Long mode wording: the end-of-intro letter and the "all good" toast now say outright that it runs on real
+    hours, not game hours, and when the next thing happens.
+  - Tested in the browser: a full week by script (gifts, rooting, feuds, party), the party screen, switching back
+    to the real-time save, title at 700x260, upright phone HUD. Not played by hand start to finish yet; balance
+    (stars, how often plants hit their pot size) is a first guess.
 
 ## Next / open
 

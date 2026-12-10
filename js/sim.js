@@ -94,7 +94,7 @@
     var sp = SP[P.species];
     var lightMul = (P.species === "starter" || lightOK(P.species, HH.S.SPOT_LIGHT[P.spot])) ? 1 : 0.6;
     var fussMul = (FUSS_SLOWS[P.species] && now < (P.fussUntil || 0)) ? 0.7 : 1;
-    var rate = lightMul * fussMul * earlyMul(P.g) / sp.stageH;
+    var rate = lightMul * fussMul * (P.socialMul || 1) * earlyMul(P.g) / sp.stageH;
     if (P.m < DRY) rate *= 0.5;
     if (P.boostUntil && now < P.boostUntil) rate *= 1.25;
     var target = Math.min(cap, Math.floor(P.g) + 1);
@@ -118,7 +118,7 @@
     var light = HH.S.SPOT_LIGHT[P.spot];
     var lightMul = (P.species === "starter" || lightOK(P.species, light)) ? 1 : 0.6;
     var fussMul = (FUSS_SLOWS[P.species] && now < (P.fussUntil || 0)) ? 0.7 : 1;
-    var rate = grow ? lightMul * fussMul * earlyMul(P.g) / sp.stageH : 0;
+    var rate = grow ? lightMul * fussMul * (P.socialMul || 1) * earlyMul(P.g) / sp.stageH : 0;
     var h = hours, gain = 0;
     // 1. extra water drains away; no growth while soggy
     if (P.m > 1) {

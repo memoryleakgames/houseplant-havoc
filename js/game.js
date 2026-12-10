@@ -1,7 +1,11 @@
 /* Houseplant Havoc: the windowsill, input, panels and saving. */
 (function () {
   var HH = window.HH, R = HH.R, INK = R.INK, S = HH.S, P = HH.P, Sim = HH.Sim, W = HH.W, Snd = HH.Snd;
-  var SP = P.SPECIES, HOUR = Sim.HOUR, Goals = HH.G;
+  var SP = P.SPECIES, HOUR = Sim.HOUR, Goals = HH.G, Week = HH.Week;
+  // Two modes. "long": the real-time windowsill, saved. "week": Housewarming, a one-week run where time only
+  // moves when you tap Next day. clock() is the time the plants live in.
+  var mode = "long", run = null, longWorld = null;
+  function clock() { return mode === "week" ? run.now : Date.now(); }
   var BUILD = "2026-12-09";
 
   var $ = function (id) { return document.getElementById(id); };
@@ -26,8 +30,9 @@
   // ---------- saving ----------
   function save() {
     if (!world) return;
+    if (mode === "week") { world.lastSeen = clock(); return; } // Housewarming isn't saved
     checkGoals();
-    world.lastSeen = Date.now();
+    world.lastSeen = clock();
     store.write(world);
     lastSave = performance.now();
   }
@@ -160,6 +165,7 @@
     if (Pl.jar) return Pl.rooted >= 1 && Pl.heard !== "rooted";
     var st = Sim.stateOf(Pl, now);
     var key = st || (Sim.isRootbound(Pl) ? "rootbound" : (Pl.newLeaf ? "newleaf" : null));
+    if (!key && mode === "week") { var soc = Week.social(world, Pl, L); if (soc.hates.length) key = "feud:" + soc.hates[0].id; }
     return key != null && Pl.heard !== key;
   }
 
@@ -364,14 +370,14 @@
   }
   function update(ts) {
     var t = ts / 1000;
-    var now = Date.now();
+    var now = clock();
     input.update();
     syncMenuRoot();
     if (world && started) pollInput();
     if (world && started) {
       var dt = lastTick ? (now - lastTick) / HOUR : 0;
       lastTick = now;
-      if (dt > 0 && dt < 0.5) {
+      if (mode === "long" && dt > 0 && dt < 0.5) {
         events.length = 0;
         Sim.tick(world, dt, now, events);
         handleLiveEvents(events);
@@ -391,9 +397,9 @@
       if (performance.now() - lastHud > 700) { lastHud = performance.now(); checkGoals(); syncHud(now); }
     }
     var d = new Date();
-    var ph = S.phase(d);
+    var ph = mode === "week" ? run.phase : S.phase(d);
     if (ph !== phase) { phase = ph; S.dirty = true; }
-    night = d.getHours() >= 21 || d.getHours() < 6;
+    night = mode === "week" ? run.phase === "night" : (d.getHours() >= 21 || d.getHours() < 6);
     lastDt = lastFrame ? Math.max(0, Math.min(0.1, t - lastFrame)) : 0.016;
     render(t, now);
     lastFrame = t;
@@ -622,16 +628,16 @@
   function afterWatering(Pl) {
     Goals.ensure(world); world.records.waters++;
     if (!world.flags.intro && Pl.species === "fiddle") finishIntro();
-    var st = Sim.stateOf(Pl, Date.now());
+    var st = Sim.stateOf(Pl, clock());
     if (Pl.species === "succulent" && Pl.m > 0.9 && st !== "wet") toast(Pl.name + ": “That's plenty. That's more than plenty. Namaste.”");
   }
 
   function doMove(Pl, spot) {
-    var r = Sim.move(world, Pl, spot, Date.now());
+    var r = Sim.move(world, Pl, spot, clock());
     if (!r) return;
     Snd.rustle();
     Pl.heard = null;
-    var st = Sim.stateOf(Pl, Date.now());
+    var st = Sim.stateOf(Pl, clock());
     var light = S.SPOT_LIGHT[spot];
     var fits = Pl.species === "starter" || P.lightOK(Pl.species, light);
     if (st === "fussed" && SP[Pl.species].react.fussed) toast(Pl.name + ": “" + W.say(Pl, "fussed") + "”", 5000);
@@ -812,6 +818,11 @@
     if (Pl.tired) c.push(["info minor", Pl.tired === 1 ? "One tired old leaf" : Pl.tired + " tired old leaves"]);
     if (Pl.boostUntil && now < Pl.boostUntil) c.push(["good minor", "Freshly trimmed"]);
     if (Math.abs(Pl.lean || 0) > 0.7 && !feed) c.push(["info minor", "Leaning toward the light"]);
+    if (mode === "week") {
+      var soc = Week.social(world, Pl, L);
+      soc.hates.forEach(function (o) { c.push(["warn", "Can't stand " + o.name]); });
+      soc.likes.forEach(function (o) { c.push(["good", "Likes sitting by " + o.name]); });
+    }
     var stage = Math.floor(Pl.g);
     c.push(["minor", ["Sprout", "Seedling", "Young", "Growing", "Leafy", "Big", "Huge"][Math.min(6, stage)]]);
     return c;
@@ -827,13 +838,18 @@
   function openPanel(Pl) {
     if (!Pl) return;
     panelFor = Pl.id; selected = Pl.id;
-    var now = Date.now();
+    var now = clock();
     var st = Sim.stateOf(Pl, now);
     if (Pl.jar) $("pquote").textContent = Pl.rooted >= 1 ? "Roots! Little white ones. You did this. (Water did this. You helped.)" : "It's a stem in a jar. It's figuring things out. Aren't we all.";
     else {
       var key = st || (Sim.isRootbound(Pl) ? "rootbound" : (Pl.newLeaf ? "newleaf" : null));
       var line = Pl.newLeaf && !st ? W.pick(W.LINES[Pl.species].newleaf) : W.say(Pl, st, night, (Pl.seed + Math.floor(now / (HOUR * 3))));
       $("pquote").textContent = "“" + W.fill(line, Pl) + "”";
+      if (mode === "week" && !st) { // who they're sitting next to, if it matters
+        var soc = Week.social(world, Pl, L);
+        if (soc.hates.length) { $("pquote").textContent = Week.hateLine(Pl, soc.hates[0]) + " Move one of them?"; key = "feud:" + soc.hates[0].id; }
+        else if (soc.likes.length && !Pl.newLeaf) $("pquote").textContent = Week.likeLine(Pl, soc.likes[0], Pl.seed);
+      }
       Pl.heard = key; Pl.newLeaf = false;
       if (Pl.species === "starter") Snd.glorp(); else Snd.paper();
     }
@@ -847,7 +863,7 @@
   function refreshPanel() {
     var Pl = plantById(panelFor);
     if (!Pl) { closePanel(); return; }
-    var now = Date.now(), sp = SP[Pl.species];
+    var now = clock(), sp = SP[Pl.species];
     $("pname").textContent = Pl.name || sp.name;
     $("pkind").innerHTML = (Pl.jar ? "A " + HH.P.lower(sp.name) + " cutting · " : sp.name + " · ") + "<i>" + sp.latin + "</i>";
     var chips = statusChips(Pl, now);
@@ -869,7 +885,7 @@
     if (Pl.species !== "starter") acts.appendChild(actButton("Turn the pot", function () { turn(Pl); }));
     if (Sim.canCut(Pl, now)) acts.appendChild(actButton("Take a cutting", function () { cutting(Pl); }));
     acts.appendChild(actButton("Move", function () { startMove(Pl); }));
-    if (Pl.species !== "starter" && Goals.pots(world).length > 1) acts.appendChild(actButton("Pot: " + Goals.POTS[Pl.potStyle || "terracotta"], function () { nextPot(Pl); }));
+    if (mode === "long" && Pl.species !== "starter" && Goals.pots(world).length > 1) acts.appendChild(actButton("Pot: " + Goals.POTS[Pl.potStyle || "terracotta"], function () { nextPot(Pl); }));
     acts.appendChild(actButton(Pl.species === "starter" ? "Check the bubbles" : "Moisture meter", function () { meter(Pl); }));
     acts.appendChild(actButton("Give away", function () { giveAwayAsk(Pl); }));
   }
@@ -905,7 +921,7 @@
     save();
   }
   function trim(Pl) {
-    var r = Sim.trim(world, Pl, Date.now());
+    var r = Sim.trim(world, Pl, clock());
     if (!r) return;
     Snd.snip(); burstAt(Pl);
     toast(Pl.name + ": “" + W.fill(W.pick(W.TRIM[Pl.species] || W.TRIM.pothos), Pl) + "”", 4500);
@@ -913,7 +929,7 @@
     save();
   }
   function divide(Pl) {
-    var r = Sim.divide(world, Pl, Date.now());
+    var r = Sim.divide(world, Pl, clock());
     if (!r) return;
     Snd.pop(); burstAt(Pl);
     var line = W.fill(W.pick(W.SPLIT[Pl.species]), Pl);
@@ -928,7 +944,7 @@
     save();
   }
   function cutting(Pl) {
-    var r = Sim.cut(world, Pl, Date.now());
+    var r = Sim.cut(world, Pl, clock());
     if (!r) return;
     Snd.rustle();
     if (r.noroom) toast("No room on the sill, so you gave the cutting to a coworker. They now have 14 plants. You did that.", 5000);
@@ -1058,8 +1074,9 @@
 
   // ---------- intro ----------
   function startIntro() {
-    world = Sim.newWorld(Date.now());
-    var now = Date.now();
+    if (mode === "week") { startWeekIntro(); return; }
+    world = Sim.newWorld(clock());
+    var now = clock();
     Sim.addPlant(world, "fiddle", 2, { boxed: true, g: 1.6, m: 0.06, pot: 0 });
     var J = Sim.addPlant(world, "pothos", 3, { jar: true, jarStart: now, rootAt: now + HOUR, rooted: 0, g: 0, m: 1 });
     J.name = "";
@@ -1081,14 +1098,143 @@
 
   function finishIntro() {
     world.flags.intro = true;
-    world.gifts.last = Date.now();
+    if (mode === "week") { finishWeekIntro(); return; }
+    world.gifts.last = clock();
     save();
     setTimeout(function () {
       letter("That's the whole job", "<p>Water when they're thirsty. Move them into light they like. Tap anyone to hear how they're doing. Repot them when roots poke out the bottom.</p>" +
-        "<p>The plants grow in real time, so come back whenever: later today, next week, next year. <b>Nobody dies here.</b> They just get dramatic about it.</p>" +
-        "<p>The cutting in the kombucha bottle should have roots in about an hour. <b>Goals</b>, up top, shows what's coming next and a few things to aim for.</p>", { label: "Got it" });
+        "<p><b>This windowsill runs on the real clock.</b> Real hours, not game hours: roots take about an hour, a new leaf takes a few hours, a new plant turns up about twice a day. So close this and come back later: tonight, tomorrow, next week. <b>Nobody dies here.</b> They just get dramatic about it.</p>" +
+        "<p><b>Goals</b>, up top, always says what's next and roughly when.</p>", { label: "Got it" });
     }, 1500);
   }
+
+  // ---------- Housewarming: the one-week run ----------
+  function startWeek() {
+    if (mode === "long") { if (world && started) save(); longWorld = world; }
+    closeAll(); letterQueue.length = 0; $("letter").hidden = true;
+    if (can.held) putDownCan(); cancelMove();
+    var d = new Date(); d.setHours(9, 0, 0, 0);
+    mode = "week"; run = Week.newRun(d.getTime()); run.phase = "day";
+    world = null; selected = null;
+    started = true; $("hud").hidden = false; $("title").hidden = true;
+    S.dirty = true;
+    startIntro();
+  }
+  function leaveWeek() {
+    mode = "long"; run = null;
+    world = longWorld; longWorld = null;
+    lastTick = 0; selected = null; S.dirty = true;
+    $("hwday").hidden = true;
+  }
+  function startWeekIntro() {
+    world = Sim.newWorld(run.now);
+    var now = run.now;
+    Sim.addPlant(world, "fiddle", 0, { boxed: true, g: 1.6, m: 0.06, pot: 0 }); // the dim corner, on purpose
+    var J = Sim.addPlant(world, "pothos", 3, { jar: true, jarStart: now, rootAt: now + 40 * HOUR, rooted: 0, g: 0, m: 1 });
+    J.name = "";
+    letter("Housewarming",
+      "<p>You just moved in. Your housewarming party is <b>Saturday night</b>, six days from now, and the windowsill is the first thing people will see.</p>" +
+      "<p>Each day, water whoever's thirsty, find everyone good light, and keep the peace. Some plants can't stand each other. When you're done for the day, tap <b>Next day</b>. No timers: a day lasts as long as you like.</p>" +
+      "<p>Your first plant just arrived. <b>Tap the box to open it.</b></p>", { label: "Let's see it" });
+  }
+  function finishWeekIntro() {
+    setTimeout(function () {
+      var f = world.plants.filter(function (p) { return p.species === "fiddle"; })[0];
+      letter("Good start", "<p>" + esc(f ? f.name : "The fig") + " is watered. But " + esc(f ? f.name : "the fig") + " is in the dimmest corner of the sill, and fiddle-leaf figs want bright light. <b>Drag " + esc(f ? f.name : "it") + " to the sunny middle</b> (or open it and tap Move).</p>" +
+        "<p>The pothos cutting in the bottle will have roots in a day or two. Then you can pot it.</p><p>That's Sunday. Tap <b>Next day</b>, up top, whenever you're ready.</p>", { label: "Got it" });
+    }, 900);
+  }
+  function syncWeekHud(now) {
+    var chip = $("hwday"), b = $("nextb");
+    chip.hidden = false;
+    var dl = run.over ? "Saturday night" : Week.dayName(run) + " · " + Week.toGo(run).replace(" to the party", " left");
+    if (chip.textContent !== dl) chip.textContent = dl;
+    b.hidden = !world || !world.flags.intro;
+    var label = run.over ? "The party" : run.day === 6 ? "Start the party" : "Next day";
+    if (b.textContent !== label) { b.textContent = label; b.setAttribute("aria-label", label); }
+    var good = !run.over && allGood(now);
+    b.classList.toggle("good", good || run.day === 6 || run.over);
+    b.classList.remove("new");
+    if (good && run.toldGood !== run.day && !can.held && $("letter").hidden) {
+      run.toldGood = run.day;
+      toast(run.day === 6 ? "Everyone looks great. Tap Start the party when you're ready." : "Everyone's set for " + Week.dayName(run) + ". Tap Next day when you're ready.", 5000);
+      b.classList.remove("wiggle"); void b.offsetWidth; b.classList.add("wiggle");
+    }
+  }
+  function nextDay() {
+    if (!world || !run) return;
+    if (run.over) { showParty(); return; }
+    if (run.day === 6) { party(); return; }
+    Snd.unlock(); if (can.held) putDownCan(); cancelMove(); closeAll(); $("toast").hidden = true;
+    world.plants.forEach(function (Pl) { Pl.socialMul = Week.mulFor(Week.social(world, Pl, L)); });
+    world.lastSeen = run.now;
+    var leanBefore = {}; world.plants.forEach(function (Pl) { leanBefore[Pl.id] = Math.abs(Pl.lean || 0); });
+    run.now += 24 * HOUR;
+    var r = Sim.catchUp(world, run.now);
+    run.day++;
+    var news = [], leafy = [], rooted = [], bound = [];
+    r.events.forEach(function (e) {
+      var Pl = plantById(e.id); if (!Pl) return;
+      if (e.type === "leaf" && leafy.indexOf(Pl) < 0) { Pl.newLeaf = true; Pl.heard = null; leafy.push(Pl); }
+      if (e.type === "rooted") rooted.push(Pl);
+      if (e.type === "rootbound" && bound.indexOf(Pl) < 0) bound.push(Pl);
+    });
+    if (leafy.length) news.push(names(leafy) + (leafy.length === 1 ? " grew a new leaf." : " grew new leaves."));
+    rooted.forEach(function (Pl) { news.push("The " + HH.P.lower(SP[Pl.species].name) + " cutting has roots. Open it to pot it."); });
+    var now = run.now;
+    var thirsty = world.plants.filter(function (Pl) { return !Pl.jar && Pl.m < Sim.DRY && Pl.species !== "snake" && Pl.species !== "succulent"; });
+    if (thirsty.length) news.push(names(thirsty) + (thirsty.length === 1 ? " is thirsty." : " are thirsty."));
+    if (bound.length) news.push(names(bound) + (bound.length === 1 ? " has" : " have") + " outgrown " + (bound.length === 1 ? "its pot. Open it to repot." : "their pots. Open them to repot."));
+    var feuds = {};
+    world.plants.forEach(function (Pl) {
+      var soc = Week.social(world, Pl, L);
+      if (soc.hates.length && !feuds[soc.hates[0].id + ":" + Pl.id]) { feuds[Pl.id + ":" + soc.hates[0].id] = 1; news.push(Pl.name + " and " + soc.hates[0].name + " aren't speaking."); }
+    });
+    var lean = world.plants.filter(function (Pl) { return !Pl.jar && Pl.species !== "starter" && Math.abs(Pl.lean || 0) > 0.7 && leanBefore[Pl.id] <= 0.7; });
+    if (lean.length) news.push(names(lean) + (lean.length === 1 ? " is" : " are") + " leaning toward the window. Turn the pot?");
+    var body = news.length ? '<div class="news">' + news.slice(0, 6).map(function (x) { return "<p>" + esc(x) + "</p>"; }).join("") + "</div>" : "<p>A quiet night. Everyone just grew a little.</p>";
+    var sp = Week.giftToday(run), gift = null;
+    if (sp) {
+      var spot = Sim.bestSpot(world, sp);
+      if (spot == null) body += "<p>" + esc(W.GIFTS[sp]) + " There was no room on the sill, so it went to the neighbor in 4B. They're thrilled.</p>";
+      else {
+        gift = Sim.addPlant(world, sp, spot, { g: sp === "starter" ? 0.8 : 1.4, m: 0.7, pot: 0 });
+        gift.name = defaultName(sp);
+        body += "<p>" + esc(W.GIFTS[sp]) + "</p><p>Say hi to <b>" + esc(gift.name) + "</b>.</p>";
+      }
+    }
+    if (run.day === 6) body += "<p><b>The party's tonight.</b> Get everyone looking good, then tap <b>Start the party</b>.</p>";
+    Snd.paper();
+    letter(Week.dayName(run) + " · " + Week.toGo(run), body, { label: gift ? "Hi, " + gift.name : "Okay" });
+    if (gift) afterCountChange();
+    S.dirty = true;
+  }
+  function names(list) {
+    var n = list.map(function (p) { return p.name || "the cutting"; });
+    return n.length < 3 ? n.join(" and ") : n.slice(0, -1).join(", ") + " and " + n[n.length - 1];
+  }
+  function party() {
+    Snd.unlock(); if (can.held) putDownCan(); cancelMove(); closeAll(); $("toast").hidden = true;
+    run.over = true; run.phase = "dusk"; S.dirty = true;
+    run.result = Week.party(world, L, run.now);
+    Week.setBest(run.result.stars);
+    Snd.chime();
+    world.plants.forEach(function (Pl, i) { setTimeout(function () { burstAt(Pl); }, 150 * i); });
+    setTimeout(showParty, 1200 + 150 * world.plants.length);
+  }
+  function showParty() {
+    var R0 = run.result;
+    var body = '<p class="stars" aria-label="' + R0.stars + ' out of 5">' + "★★★★★".slice(0, R0.stars) + '<span class="off">' + "★★★★★".slice(R0.stars) + "</span></p>" +
+      "<p><b>" + esc(R0.title) + (/[.!?)]$/.test(R0.title) ? "" : ".") + "</b></p>" +
+      '<div class="chat">' + R0.lines.map(function (x) { return '<div class="msg"><b>At the party</b>' + esc(x) + "</div>"; }).join("") + "</div>" +
+      '<p class="fine">That was the short version. <b>My windowsill</b>, on the title screen, is the long one: it runs on real hours, so plants grow while you\'re away and you check in a few times a day.</p>' +
+      '<div class="acts"><button type="button" class="btn" data-act="shelfie">Plant shelfie</button></div>';
+    letter("The party", body, { label: "Play again", fn: startWeek }, { label: "Try the real-time windowsill", fn: function () { leaveWeek(); start(false); } });
+  }
+  $("lbody").addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-act]");
+    if (b && b.dataset.act === "shelfie") shelfie();
+  });
 
   // ---------- arrivals ----------
   function afterCountChange() {
@@ -1098,13 +1244,13 @@
   }
 
   function arrivals() {
-    var G = Sim.maybeGift(world, Date.now());
+    var G = Sim.maybeGift(world, clock());
     if (G) {
       G.name = defaultName(G.species);
       letter("Someone new", "<p>" + esc(W.GIFTS[G.species]) + "</p><p>Say hi to <b>" + esc(G.name) + "</b>. You can rename them any time.</p>", { label: "Hi, " + G.name });
       afterCountChange();
     }
-    if (!world.flags.cardOffered && Date.now() - world.created > 7 * 24 * HOUR) {
+    if (!world.flags.cardOffered && clock() - world.created > 7 * 24 * HOUR) {
       world.flags.cardOffered = true;
       var fern = world.plants.filter(function (p) { return p.species === "fern"; })[0];
       letter("Just in case", "<p>" + esc(fern ? fern.name : "Somebody") + " wrote down everyone's care instructions, just in case. It's a care card: a code that brings this whole windowsill to another phone or computer.</p><p>Browsers sometimes clear things out. A care card is how your plants survive that.</p>",
@@ -1115,9 +1261,9 @@
 
   // ---------- resume after time away ----------
   function resume() {
-    if (!world) return;
-    var r = Sim.catchUp(world, Date.now());
-    lastTick = Date.now();
+    if (!world || mode === "week") return;
+    var r = Sim.catchUp(world, clock());
+    lastTick = clock();
     r.events.forEach(function (e) {
       var Pl = plantById(e.id);
       if (Pl && e.type === "leaf") { Pl.newLeaf = true; Pl.heard = null; world.records.leaves++; }
@@ -1133,7 +1279,12 @@
   // ---------- menu, settings ----------
   var SHEETS = ["menu", "card", "journal", "namebox", "help", "settings", "goals"];
   function closeAll() { closePanel(); SHEETS.forEach(function (id) { $(id).hidden = true; }); }
-  function openMenu() { Snd.unlock(); if (can.held) putDownCan(); cancelMove(); closeAll(); $("menu").hidden = false; syncMenu(); }
+  function openMenu() {
+    Snd.unlock(); if (can.held) putDownCan(); cancelMove(); closeAll(); $("menu").hidden = false; syncMenu();
+    var wk = mode === "week";
+    ["mcard", "mjournal", "mgoals"].forEach(function (id) { $(id).hidden = wk; });
+    $("mreset").textContent = wk ? "Restart the week" : "Start over"; $("mreset").dataset.sure = "";
+  }
   $("menub").addEventListener("click", openMenu);
   $("mclose").addEventListener("click", function () { $("menu").hidden = true; });
   $("mresume").addEventListener("click", function () { $("menu").hidden = true; });
@@ -1163,13 +1314,15 @@
   ML.input.settings.onChange(function () { resize(); S.dirty = true; });
   $("mquit").addEventListener("click", function () {
     save(); closeAll();
+    if (mode === "week") leaveWeek();
     started = false; $("hud").hidden = true;
-    $("go").textContent = "Back to the windowsill";
+    if (world) $("go").textContent = "Back to my windowsill · real time";
     $("tnote").textContent = "";
     $("title").hidden = false;
   });
   $("mreset").addEventListener("click", function () {
     var b = $("mreset");
+    if (mode === "week") { closeAll(); startWeek(); return; }
     if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Really start over? Tap again"; return; }
     b.dataset.sure = ""; b.textContent = "Start over";
     store.clear();
@@ -1181,7 +1334,7 @@
   // ---------- goals, what's coming, and the "all good" moment ----------
   var wasGood = false, goodToldAt = 0;
   function checkGoals() {
-    if (!world || !world.flags.intro) return;
+    if (!world || !world.flags.intro || mode === "week") return;
     Goals.ensure(world);
     var fresh = world.goals.fresh;
     var got = Goals.check(world);
@@ -1210,6 +1363,8 @@
   }
   function syncHud(now) {
     if (!world) return;
+    if (mode === "week") { syncWeekHud(now); return; }
+    $("hwday").hidden = true;
     var good = allGood(now), b = $("nextb");
     b.hidden = !world.flags.intro;
     var label = good ? "All good" : "Goals";
@@ -1219,7 +1374,8 @@
     b.classList.toggle("new", !!(world.goals && world.goals.unseen));
     if (good && !wasGood && now - goodToldAt > 20 * 60000 && !can.held) {
       goodToldAt = now;
-      toast(W.pick(["Everyone's good for now. Go live your life. Tap All good to see what's coming.", "Nobody needs anything. Suspicious, but nice. Tap All good to see what's coming.", "All watered, all fine. The plants will take it from here."]), 6000);
+      var nx = Goals.coming(world, now).filter(function (c) { return c.hours > 0.05 && c.hours < 900; })[0];
+      toast("Everyone's good. Nothing happens for a while: this runs on real hours." + (nx ? " Next up: " + nx.text.charAt(0).toLowerCase() + nx.text.slice(1) + " Come back then." : " Come back later today."), 8000);
       b.classList.remove("wiggle"); void b.offsetWidth; b.classList.add("wiggle");
     }
     wasGood = good;
@@ -1229,7 +1385,7 @@
     Snd.unlock(); if (can.held) putDownCan(); cancelMove(); closeAll();
     $("toast").hidden = true;
     Goals.ensure(world);
-    var now = Date.now();
+    var now = clock();
     var good = allGood(now);
     $("gtitle").textContent = good ? "All good. Here's what's coming" : "What's coming";
     var coming = Goals.coming(world, now).slice(0, 6);
@@ -1253,7 +1409,7 @@
     world.goals.unseen = false;
     $("goals").hidden = false;
   }
-  $("nextb").addEventListener("click", openGoals);
+  $("nextb").addEventListener("click", function () { if (mode === "week") nextDay(); else openGoals(); });
   $("mgoals").addEventListener("click", openGoals);
   $("gclose").addEventListener("click", function () { $("goals").hidden = true; });
   $("gok").addEventListener("click", function () { $("goals").hidden = true; });
@@ -1327,7 +1483,7 @@
     }).join("");
     $("jlist").innerHTML = html;
     var rc = world.records;
-    var days = Math.max(1, Math.round((Date.now() - world.created) / (24 * HOUR)));
+    var days = Math.max(1, Math.round((clock() - world.created) / (24 * HOUR)));
     $("jrec").textContent = "Day " + days + " of plant parenthood. Plants grown: " + rc.grown + ". New leaves: " + rc.leaves + ". Cuttings taken: " + rc.cuttings + ". Given away: " + rc.given + ". Repots: " + rc.repots + ". Splits: " + (rc.splits || 0) + ". Old leaves trimmed: " + (rc.trims || 0) + ".";
     $("journal").hidden = false;
   });
@@ -1375,14 +1531,15 @@
   $("cload").addEventListener("click", function () {
     if (!pending) return;
     world = pending; pending = null;
-    world.lastSeen = world.lastSeen || Date.now();
+    world.lastSeen = world.lastSeen || clock();
     $("card").hidden = true;
     $("title").hidden = true;
     start(true);
   });
 
   // ---------- plant shelfie (share card) ----------
-  $("mshare").addEventListener("click", function () {
+  $("mshare").addEventListener("click", shelfie);
+  function shelfie() {
     closeAll();
     var w = 1200, h = 675;
     var oc = document.createElement("canvas"); oc.width = w; oc.height = h;
@@ -1396,7 +1553,7 @@
     if (world.unlocked.shelf) S.drawShelf(octx, Ls);
     if (world.unlocked.hook) S.drawHook(octx, Ls, 0);
     drawDecor(t0shelfie);
-    var now = Date.now(), t = performance.now() / 1000;
+    var now = clock(), t = performance.now() / 1000;
     world.plants.slice().sort(function (a, b) { return rowZ(a.spot) - rowZ(b.spot); }).forEach(function (Pl) {
       var q = Ls.spots[Pl.spot]; drawPlantAt(Pl, q.x, q.y, Ls.u * q.s, t, now);
     });
@@ -1404,7 +1561,7 @@
     // brand frame strip
     octx.fillStyle = "#EFE7D3"; octx.fillRect(0, h - 70, w, 70);
     octx.fillStyle = "#000"; octx.fillRect(0, h - 73, w, 3);
-    octx.font = "800 30px Rubik, sans-serif"; octx.fillText("My windowsill · Houseplant Havoc", 28, h - 25);
+    octx.font = "800 30px Rubik, sans-serif"; octx.fillText(mode === "week" ? "My housewarming · Houseplant Havoc" : "My windowsill · Houseplant Havoc", 28, h - 25);
     octx.font = "500 22px Rubik, sans-serif"; octx.textAlign = "right"; octx.fillText("memoryleakgames.com", w - 28, h - 27);
     ctx = saveCtx; L = saveL; S.layout = saveL; S.dirty = true;
     resize();
@@ -1418,7 +1575,7 @@
         toast("Saved your plant shelfie.");
       }
     }, "image/png");
-  });
+  }
 
   // ---------- start ----------
   function start(fromCard) {
@@ -1435,7 +1592,7 @@
     var standalone = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
     if (r.data) {
       world = r.data;
-      $("go").textContent = "Back to the windowsill";
+      $("go").textContent = "Back to my windowsill · real time";
       var n = world.plants.length;
       $("tnote").textContent = n + (n === 1 ? " plant is" : " plants are") + " waiting. Nobody's mad. (Somebody's a little mad.)";
     } else if (r.status === "newer") {
@@ -1449,7 +1606,10 @@
     } else if (standalone) {
       $("tnote").textContent = "Bringing plants over from Safari? Tap “Have a care card?” and paste yours.";
     }
-    $("go").addEventListener("click", function () { Snd.unlock(); $("title").hidden = true; start(false); });
+    $("go").addEventListener("click", function () { Snd.unlock(); $("title").hidden = true; if (mode === "week") leaveWeek(); start(false); });
+    $("goweek").addEventListener("click", function () { Snd.unlock(); $("title").hidden = true; startWeek(); });
+    var best = Week.best();
+    if (best) $("goweek").textContent = "Housewarming · 5 minutes (best: " + "★★★★★".slice(0, best) + ")";
     $("havecard").addEventListener("click", function () { Snd.unlock(); openCard(); });
     requestAnimationFrame(frame);
   }
@@ -1458,7 +1618,8 @@
   HH.debug = {
     get world() { return world; },
     get can() { return can; }, get drag() { return drag; }, get started() { return started; },
-    get selected() { return selected; }, get moveMode() { return moveMode; },
+    get selected() { return selected; }, get moveMode() { return moveMode; }, get run() { return run; }, get mode() { return mode; },
+    nextDay: function () { nextDay(); }, startWeek: function () { startWeek(); },
     away: function (hours) { if (world) { world.lastSeen -= hours * HOUR; world.plants.forEach(function (p) { if (p.jar) { p.jarStart -= hours * HOUR; p.rootAt -= hours * HOUR; } if (p.nextCut) p.nextCut -= hours * HOUR; }); world.gifts.last -= hours * HOUR; world.created -= hours * HOUR; resume(); } },
     save: save,
     step: function (n, ms) { var ts = performance.now(); for (var i = 0; i < (n || 1); i++) { ts += (ms || 16); update(ts); } }

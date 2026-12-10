@@ -26,6 +26,7 @@
 <canvas id="c" aria-label="Your windowsill. Tap a plant to see how it's doing. Tap the watering can to pick it up, tap a plant to aim, then hold the pour button to water it. Drag a plant to move it. With a keyboard or controller, use the arrows to choose and Enter or the bottom button to pick up, open or pour."></canvas>
 
 <div id="hud" hidden>
+  <span id="hwday" class="daychip" hidden></span>
   <button id="nextb" type="button" class="btn small">Goals</button>
   <button id="menub" type="button" class="btn small">Menu</button>
 </div>
@@ -141,9 +142,13 @@
 <section id="title" class="screen">
   <div class="card">
     <h1>Houseplant Havoc</h1>
-    <p class="lede">Your windowsill, in real time. Drop in, water whoever's thirsty, read the notes they left you. Nobody dies while you're away. They just get dramatic.</p>
+    <p class="lede">Plants with feelings. Water them, find them good light, keep them from fighting. Nobody dies. They just get dramatic.</p>
+    <div class="acts col">
+      <button id="goweek" type="button" class="btn go" data-ml-default>Housewarming · 5 minutes</button>
+      <button id="go" type="button" class="btn">My windowsill · real time</button>
+    </div>
+    <p class="fine">Housewarming: get a new apartment's windowsill ready for Saturday's party, one day at a time. My windowsill: the long game. It grows on real hours, so you check in a few times a day.</p>
     <div class="acts">
-      <button id="go" type="button" class="btn go" data-ml-default>Go to the windowsill</button>
       <button id="thelp" type="button" class="btn">How to play</button>
       <button id="tsettings" type="button" class="btn">Settings</button>
       <button id="havecard" type="button" class="btn">Have a care card?</button>
@@ -159,6 +164,7 @@
 <script src="js/plants.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/goals.js"></script>
+<script src="js/week.js"></script>
 <script src="js/words.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/game.js"></script>
