@@ -31,6 +31,17 @@
     return spotsOpen(W).filter(function (s) { return !Sim.at(W, s); });
   }
   Sim.freeSpots = freeSpots;
+  // Two plants on one spot shouldn't happen; if an old save has it, move the extra to a free spot.
+  Sim.fixSpots = function (W) {
+    var seen = {}, open = spotsOpen(W);
+    W.plants.forEach(function (P) {
+      if (seen[P.spot] || open.indexOf(P.spot) < 0) {
+        var free = freeSpots(W).filter(function (s) { return !seen[s]; });
+        if (free.length) P.spot = free[0];
+      }
+      seen[P.spot] = true;
+    });
+  };
 
   // Best free spot for a species (its light), or null.
   Sim.bestSpot = function (W, species) {

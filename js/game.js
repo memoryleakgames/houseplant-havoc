@@ -1,7 +1,7 @@
 /* Houseplant Havoc: the windowsill, input, panels and saving. */
 (function () {
   var HH = window.HH, R = HH.R, INK = R.INK, S = HH.S, P = HH.P, Sim = HH.Sim, W = HH.W, Snd = HH.Snd;
-  var SP = P.SPECIES, HOUR = Sim.HOUR, Goals = HH.G, Week = HH.Week;
+  var SP = P.SPECIES, HOUR = Sim.HOUR, Goals = HH.G, Week = HH.Week, Daily = HH.Daily;
   // Two modes. "long": the real-time windowsill, saved. "week": Housewarming, a one-week run where time only
   // moves when you tap Next day. clock() is the time the plants live in.
   var mode = "long", run = null, longWorld = null;
@@ -262,6 +262,7 @@
         R.tone(ctx, INK.pink, 0.6, 4, 1);
       }
       drawPlantAt(Pl, x, q.y - lift, s, t, now);
+      if (mode === "long" && world.daily && world.daily.seen && !world.daily.solved && !Daily.off(world.daily) && !Pl.boxed) moodBadge(x - s * 0.3, q.y - s * 0.05, s, !moodCache[Pl.id], t);
       if (hasNote(Pl, now)) drawNote(x + s * 0.28, (Pl._top || q.y - s) + s * 0.05, s, t, Pl.seed);
     });
     if (drag && drag.kind === "plant" && drag.moved) {
@@ -360,6 +361,17 @@
     });
     swapLater.length = 0;
   }
+  // today's-puzzle mood: a small face by the pot. Green smile when happy, pink frown when not.
+  function moodBadge(x, y, s, happy, t) {
+    var r = Math.max(10, s * 0.1);
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 7); R.paper(ctx); R.ink(ctx, happy ? INK.green : INK.pink, 0.85);
+    R.inkStroke(ctx, INK.blue, Math.max(1.2, r * 0.14), 0.8);
+    ctx.beginPath(); ctx.arc(x - r * 0.35, y - r * 0.2, r * 0.11, 0, 7); ctx.arc(x + r * 0.35, y - r * 0.2, r * 0.11, 0, 7); R.ink(ctx, INK.blue, 0.95);
+    ctx.beginPath();
+    if (happy) ctx.arc(x, y + r * 0.05, r * 0.42, 0.15 * Math.PI, 0.85 * Math.PI);
+    else ctx.arc(x, y + r * 0.62, r * 0.38, 1.15 * Math.PI, 1.85 * Math.PI);
+    R.inkStroke(ctx, INK.blue, Math.max(1.2, r * 0.14), 0.95);
+  }
   function rowZ(spot) { return spot === 8 ? 0 : spot >= 6 ? 1 : (L.portrait && (spot === 0 || spot === 5)) ? 3 : 2; }
 
   // ---------- main loop ----------
@@ -395,7 +407,7 @@
         }
       }
       if (performance.now() - lastSave > 30000) save();
-      if (performance.now() - lastHud > 700) { lastHud = performance.now(); checkGoals(); syncHud(now); }
+      if (performance.now() - lastHud > 700) { lastHud = performance.now(); checkGoals(); syncHud(now); if (mode === "long") refreshMoods(now); }
     }
     var d = new Date();
     var ph = mode === "week" ? run.phase : S.phase(d);
@@ -636,6 +648,8 @@
   function doMove(Pl, spot) {
     var r = Sim.move(world, Pl, spot, clock());
     if (!r) return;
+    var td = mode === "long" && world.daily;
+    if (td && !Daily.off(td) && !td.solved) { td.moves++; setTimeout(function () { checkSolved(clock()); }, 350); }
     Snd.rustle();
     Pl.heard = null;
     var st = Sim.stateOf(Pl, clock());
@@ -817,8 +831,9 @@
     if (Sim.isRootbound(Pl)) c.push(["warn", Sim.canDivide(Pl) ? "Root-bound: bigger pot, or split it" : "Root-bound: needs a bigger pot"]);
     else if (Sim.canDivide(Pl)) c.push(["info", Pl.species === "starter" ? "Big enough to share" : "Big enough to split"]);
     if (Pl.tired) c.push(["info minor", Pl.tired === 1 ? "One tired old leaf" : Pl.tired + " tired old leaves"]);
-    if (Pl.boostUntil && now < Pl.boostUntil) c.push(["good minor", "Freshly trimmed"]);
+    if (Pl.boostUntil && now < Pl.boostUntil) c.push(["good minor", "Growing a little faster today"]);
     if (Math.abs(Pl.lean || 0) > 0.7 && !feed) c.push(["info minor", "Leaning toward the light"]);
+    if (mode === "long" && moodCache[Pl.id]) c.push(["warn", "Today: " + moodCache[Pl.id]]);
     if (mode === "week") {
       var soc = Week.social(world, Pl, L);
       soc.hates.forEach(function (o) { c.push(["warn", "Can't stand " + o.name]); });
@@ -1236,6 +1251,7 @@
   $("lbody").addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("[data-act]");
     if (b && b.dataset.act === "shelfie") shelfie();
+    if (b && b.dataset.act === "sharedaily") shareToday();
   });
 
   // ---------- arrivals ----------
@@ -1445,11 +1461,12 @@
     $("hwday").hidden = true;
     var good = allGood(now), b = $("nextb");
     b.hidden = !world.flags.intro;
-    var label = good ? "All good" : "Goals";
-    b.setAttribute("aria-label", good ? "All good. See what's coming and your goals" : "Goals and what's coming");
+    var td = todayPuzzle(now), puzzle = td && !Daily.off(td) && !td.solved;
+    var label = puzzle ? "Today's sill" : good ? "All good" : "Goals";
+    b.setAttribute("aria-label", puzzle ? "Today's sill: today's puzzle, what's coming and your goals" : good ? "All good. See what's coming and your goals" : "Goals and what's coming");
     if (b.textContent !== label) b.textContent = label;
     b.classList.toggle("good", good);
-    b.classList.toggle("new", !!(world.goals && world.goals.unseen));
+    b.classList.toggle("new", !!(world.goals && world.goals.unseen) || !!(puzzle && !td.seen));
     if (good && !wasGood && now - goodToldAt > 20 * 60000 && !can.held) {
       goodToldAt = now;
       var nx = Goals.coming(world, now).filter(function (c) { return c.hours > 0.05 && c.hours < 900; })[0];
@@ -1458,6 +1475,84 @@
     }
     wasGood = good;
   }
+  // ---------- Today's sill (the daily puzzle, real-time mode only) ----------
+  var moodCache = {}, moodAt = 0;
+  function todayPuzzle(now) {
+    if (mode !== "long" || !world || !world.flags.intro) return null;
+    var key = Daily.dateKey(now);
+    var d = world.daily;
+    var nPotted = world.plants.filter(function (p) { return !p.jar && !p.boxed; }).length;
+    if (!d || d.date !== key || (d.few && nPotted >= 3)) {
+      Sim.fixSpots(world); world.daily = d = Daily.make(world, L, now); moodCache = {}; save(); }
+    return d;
+  }
+  function refreshMoods(now) {
+    var d = todayPuzzle(now);
+    moodCache = {};
+    if (Daily.off(d) || d.solved) return d;
+    Daily.moods(world, L, d).forEach(function (m) { if (m.why) moodCache[m.P.id] = m.why; });
+    moodAt = performance.now();
+    return d;
+  }
+  function checkSolved(now) {
+    var d = refreshMoods(now);
+    if (Daily.off(d) || d.solved) return;
+    if (Daily.allHappy(world, L, d)) solveToday(d, now);
+  }
+  function solveToday(d, now) {
+    d.solved = true; d.end = Daily.grid(world, L, d);
+    world.dailyDays = (world.dailyDays || 0) + 1;
+    var until = Daily.midnight(now);
+    world.plants.forEach(function (Pl) { if (!Pl.jar) Pl.boostUntil = Math.max(Pl.boostUntil || 0, until); });
+    moodCache = {};
+    save();
+    Snd.chime();
+    world.plants.forEach(function (Pl, i) { setTimeout(function () { burstAt(Pl); }, 120 * i); });
+    var st = Daily.story(world, d), happy = world.plants.filter(function (p) { return !p.jar && !p.boxed; });
+    var who = happy[Math.floor(Math.random() * happy.length)];
+    setTimeout(function () {
+      letter("Today's sill: done", "<p><b>" + esc(st.head) + ".</b> Everyone's happy" + (d.moves ? ", in " + d.moves + (d.moves === 1 ? " move." : " moves.") : ".") + "</p>" +
+        '<div class="chat"><div class="msg"><b>' + esc(who.name) + "</b>" + esc(W.pick(["[damn], we look good.", "ok this is the best the sill has ever looked. don't touch anything", "group photo. NOW. before someone [fucking] moves", "I'd like to thank the academy. and the window"])) + "</div></div>" +
+        "<p>Everyone grows a little faster until midnight. A new one tomorrow; skip a day and nothing happens.</p>" +
+        '<div class="acts"><button type="button" class="btn" data-act="sharedaily">Share today\'s sill</button></div>', { label: "Nice" });
+    }, 900);
+  }
+  function shareToday() {
+    var d = world && world.daily; if (!d || !d.solved) return;
+    var text = Daily.share(world, L, d);
+    if (navigator.share) { navigator.share({ text: text }).catch(function () {}); return; }
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast("Copied. Paste it in the group chat."); }, function () { toast(text, 9000); });
+    else toast(text, 9000);
+  }
+  function renderToday(now) {
+    var box = $("gtoday"), d = todayPuzzle(now);
+    if (!d || d.stuck) { box.hidden = true; return; }
+    box.hidden = false;
+    if (d.few) {
+      box.innerHTML = "<h3>Today's sill</h3><p class=\"fine\">A small daily puzzle starts once you have three potted plants: a twist each day, and you rearrange the sill until everyone's happy.</p>";
+      return;
+    }
+    d.seen = true;
+    var st = Daily.story(world, d);
+    var html = "<h3>" + esc(st.head) + "</h3>";
+    html += '<div class="chat">' + st.chat.map(function (c) { return '<div class="msg"><b>' + esc(c[0]) + "</b>" + esc(c[1]) + "</div>"; }).join("") + "</div>";
+    if (d.solved) {
+      html += '<p class="solved">✓ Solved' + (d.moves ? " in " + d.moves + (d.moves === 1 ? " move" : " moves") : "") + ". Everyone grows a little faster until midnight. New one tomorrow.</p>" +
+        '<div class="acts"><button type="button" class="btn" data-act="sharedaily">Share today\'s sill</button></div>';
+    } else {
+      var moods = Daily.moods(world, L, d), sad = moods.filter(function (m) { return m.why; });
+      html += "<p><b>" + (moods.length - sad.length) + " of " + moods.length + " happy.</b> Move plants around until everyone is. Light, neighbors and today's twist all count.</p>";
+      html += '<ul class="moods">' + sad.map(function (m) { return "<li><b>" + esc(m.P.name || "The cutting") + ":</b> " + esc(m.why) + "</li>"; }).join("") + "</ul>";
+      if (d.easy) html += '<p class="fine">Easy one today: everyone already fits. Close this and they\'ll take a bow.</p>';
+    }
+    if (world.dailyDays) html += '<p class="fine">Days solved: ' + world.dailyDays + ". (Not a streak. Skip whenever.)</p>";
+    box.innerHTML = W.salt(html);
+  }
+  $("goals").addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-act]");
+    if (b && b.dataset.act === "sharedaily") shareToday();
+  });
+
   function openGoals() {
     if (!world) return;
     Snd.unlock(); if (can.held) putDownCan(); cancelMove(); closeAll();
@@ -1465,7 +1560,9 @@
     Goals.ensure(world);
     var now = clock();
     var good = allGood(now);
-    $("gtitle").textContent = good ? "All good. Here's what's coming" : "What's coming";
+    var tdp = todayPuzzle(now);
+    $("gtitle").textContent = !Daily.off(tdp) ? "Today's sill" : good ? "All good. Here's what's coming" : "What's coming";
+    renderToday(now);
     var coming = Goals.coming(world, now).slice(0, 6);
     $("gcoming").innerHTML = coming.length ? coming.map(function (c) { return "<li>" + esc(c.text) + "</li>"; }).join("") : "<li>Quiet days ahead. The plants are just growing.</li>";
     var nDone = world.goals.done.length;
@@ -1487,6 +1584,7 @@
     world.goals.unseen = false;
     $("goals").hidden = false;
   }
+  $("gok").addEventListener("click", function () { var d = world && world.daily; if (d && d.easy && !d.solved) checkSolved(clock()); });
   $("nextb").addEventListener("click", function () { if (mode === "week") nextDay(); else openGoals(); });
   $("mgoals").addEventListener("click", openGoals);
   $("gclose").addEventListener("click", function () { $("goals").hidden = true; });
@@ -1697,7 +1795,7 @@
     get world() { return world; },
     get can() { return can; }, get drag() { return drag; }, get started() { return started; },
     get selected() { return selected; }, get moveMode() { return moveMode; }, get run() { return run; }, get mode() { return mode; },
-    nextDay: function () { nextDay(); }, startWeek: function () { startWeek(); },
+    nextDay: function () { nextDay(); }, startWeek: function () { startWeek(); }, today: function () { return todayPuzzle(clock()); }, move: function (Pl, spot) { doMove(Pl, spot); }, checkSolved: function () { checkSolved(clock()); },
     away: function (hours) { if (world) { world.lastSeen -= hours * HOUR; world.plants.forEach(function (p) { if (p.jar) { p.jarStart -= hours * HOUR; p.rootAt -= hours * HOUR; } if (p.nextCut) p.nextCut -= hours * HOUR; }); world.gifts.last -= hours * HOUR; world.created -= hours * HOUR; resume(); } },
     save: save,
     step: function (n, ms) { var ts = performance.now(); for (var i = 0; i < (n || 1); i++) { ts += (ms || 16); update(ts); } }

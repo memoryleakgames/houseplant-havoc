@@ -183,3 +183,11 @@ input, textarea { -webkit-touch-callout: default; -webkit-user-select: text; use
 .dpad .btn { padding: .5em 0; font-size: 1.1em; }
 #tname { cursor: default; user-select: none; -webkit-user-select: none; }
 #saltrow h3 { margin-top: 1em; }
+/* Today's sill */
+.today { margin: .2em 0 1em; padding-bottom: .8em; border-bottom: 3px solid #000; }
+.today h3 { margin: .2em 0 .4em; }
+.today .chat { display: flex; flex-direction: column; gap: 6px; }
+.today .msg { align-self: flex-start; max-width: 85%; background: #fff; border: 2px solid #123a5c; padding: 4px 10px; }
+.today .msg b { color: #E5007E; display: block; font-size: .8em; }
+ul.moods { margin: .3em 0 0; padding-left: 1.2em; }
+.today .solved { font-weight: 700; color: #1D6831; }
