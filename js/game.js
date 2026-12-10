@@ -251,6 +251,11 @@
       var q = spotXY(Pl.spot), s = sizeAt(Pl.spot);
       var x = q.x + (Pl.spot === 8 ? sway8 : 0);
       var lift = 0;
+      var pressed = drag && drag.kind === "plant" && !drag.moved && drag.id === Pl.id && !Pl.boxed && performance.now() - drag.t0 > 140;
+      if (pressed) { // pressed and held: it lifts a little, so you can tell it can be picked up and dragged
+        lift = s * Math.min(0.07, (performance.now() - drag.t0 - 140) / 1500);
+        ctx.beginPath(); ctx.ellipse(x, q.y - 1, s * 0.3, s * 0.06, 0, 0, 7); R.ink(ctx, INK.blue, 0.3);
+      }
       if (moveMode && moveMode.id === Pl.id) { // picked up: it lifts a little off its spot, with a shadow under it
         lift = s * (0.07 + (reduceMotion() ? 0 : Math.sin(t * 3) * 0.015));
         ctx.beginPath(); ctx.ellipse(x, q.y - 1, s * 0.3, s * 0.06, 0, 0, 7); R.ink(ctx, INK.blue, 0.3);
@@ -757,7 +762,7 @@
       } else { can.aim = null; can.target = null; can.tx = p.x; can.ty = p.y + L.u * 0.2; can.ttilt = 0.12; }
       return;
     }
-    if (Pl) drag = { kind: "plant", id: Pl.id, sx: p.x, sy: p.y, x: p.x, y: p.y, moved: false, target: null };
+    if (Pl) drag = { kind: "plant", id: Pl.id, sx: p.x, sy: p.y, x: p.x, y: p.y, moved: false, target: null, t0: performance.now() };
     else { closePanel(); selected = null; }
   });
   // with a mouse, the held can follows the pointer (touch has no hover, so it waits where you last touched)
@@ -1724,7 +1729,7 @@
         '<div class="acts"><button type="button" class="btn" data-act="sharedaily">Share today\'s sill</button></div>';
     } else {
       var moods = Daily.moods(world, L, d), sad = moods.filter(function (m) { return m.why; });
-      html += "<p><b>" + (moods.length - sad.length) + " of " + moods.length + " happy.</b> Move plants around until everyone is. Light, neighbors and today's twist all count.</p>";
+      html += "<p><b>" + (moods.length - sad.length) + " of " + moods.length + " happy.</b> " + (navMode() ? "Open a plant and choose Move to change its spot" : "Drag plants to new spots (drop one on another to swap)") + " until everyone is. Light, neighbors and today's twist all count.</p>";
       html += '<ul class="moods">' + sad.map(function (m) { return "<li><b>" + esc(m.P.name || "The cutting") + ":</b> " + esc(m.why) + "</li>"; }).join("") + "</ul>";
       if (d.easy) html += '<p class="fine">Easy one today: everyone already fits. Close this and they\'ll take a bow.</p>';
     }
@@ -1767,6 +1772,14 @@
     world.goals.unseen = false;
     $("goals").hidden = false;
   }
+  function dragTip() {
+    var d = world && world.daily;
+    if (!d || Daily.off(d) || d.solved || d.easy || world.flags.dragTip || mode !== "long") return;
+    world.flags.dragTip = 1; save();
+    setTimeout(function () { toast(navMode() ? "To move a plant: open it and choose Move, then pick a spot." : "Drag a plant to move it. Drop it on another plant to swap them.", 6000); }, 250);
+  }
+  $("gclose").addEventListener("click", dragTip);
+  $("gok").addEventListener("click", dragTip);
   $("gok").addEventListener("click", function () { var d = world && world.daily; if (d && d.easy && !d.solved) checkSolved(clock()); });
   $("nextb").addEventListener("click", function () { if (mode === "week") nextDay(); else openGoals(); });
   $("mgoals").addEventListener("click", openGoals);

@@ -167,6 +167,10 @@ or pushing). Not yet checked on a real phone. Not on the home page.
     while held, plants it can work on get a yellow ring.
   - Keyboard/controller: the tools are targets next to the can; confirm picks up, confirm on a plant uses it,
     Back puts it away. The plant panel still has every action as a button.
+- Dec 10, 2026: **No move tool; dragging made easier to find** (owner agreed: dragging is already the direct way).
+  A pressed-and-held plant lifts a little with a shadow before you drag. Today's sill says how to move plants
+  (drag, or the panel's Move with keys or a controller), and the first time you close an unsolved puzzle a tip says
+  "Drag a plant to move it. Drop it on another plant to swap them." (once, `flags.dragTip`).
 - Untested by hand: Today's sill on a phone, how hard days feel over a real week.
 
 ## Next / open
