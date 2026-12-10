@@ -153,6 +153,10 @@ or pushing). Not yet checked on a real phone. Not on the home page.
   - Solved: a letter, every plant grows 25% faster until midnight, a "Days solved" count (not a streak; skipping
     costs nothing) and a share button: an emoji grid of the sill before and after, plus the move count.
   - Also: `Sim.fixSpots` moves a plant off a spot another plant already holds, for old test saves that had it.
+- Dec 10, 2026: **Plants hint at the cheat** (owner: plants should complain about being censored now and then).
+  While salty plants is off, about 1 in 6 happy lines is a gripe about censorship (`W.CENSORED` in
+  `js/words.js`), some giving part of the code or the touch trick (tap the title five times). The away group chat
+  sometimes gets one too. They stop once the cheat is on.
 - Untested by hand: Today's sill on a phone, how hard days feel over a real week.
 
 ## Next / open

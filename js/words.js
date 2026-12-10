@@ -191,9 +191,26 @@
   };
 
   // What a plant says right now.
+  // Now and then, while the swearing is censored, a plant complains about it and hints at the cheat.
+  var CENSORED = {
+    pothos: ["Every time I swear it comes out as symbols. Which is good! Probably! Sorry. But also [fuck]. See? Symbols.", "Somebody told me there's a code that lets us talk normal. Up, up, something. I forget. I love codes!"],
+    fiddle: ["WHY DO MY SWEARS COME OUT AS PUNCTUATION. IS THAT A SYMPTOM. [Shit], THERE IT GOES AGAIN.", "The monstera says there's a cheat code. Old one. Up, up, down, down. I'm too anxious to finish it."],
+    fern: ["Darling, they've CENSORED me. Me! My best lines are just [goddamn] asterisks now.", "There's a secret, darling. On the title screen. Tap the name. Five times. You didn't hear it from me."],
+    snake: ["I said a word. It came out as $#@%. I'm choosing not to care.", "Up, up, down, down, left, right, left, right, B, A. That's all I'm saying."],
+    succulent: ["My swears come out as little symbols. Honestly? Very minimalist. Still [fucking] annoying.", "Old cheat codes still work, you know. Everything old comes back. Like low-rise jeans. And [hell]."],
+    monstera: ["My caption got censored AGAIN. That [shit] was art.", "Influencer tip: there's a cheat that turns off the bleeps. Tap the title like you're liking a post. Five times."],
+    calathea: ["Per my last [damn] leaf, my language is being filtered. I did not consent to this.", "I've been told a code from 1986 makes us uncensored. Up, up, down, down. I'll let you figure out the rest. Kind regards."],
+    spider: ["I can't even swear properly in front of the babies. Literally. It comes out as [fucking] symbols.", "If you put in the old code, I can finally say what I think about nap time. Up, up, down, down, left, right..."],
+    starter: ["Glorp #@$%!", "*burp* (that one wasn't censored. it's just a burp.)"]
+  };
+  W.CENSORED = CENSORED;
   W.say = function (P, state, night, seed) {
     var L = LINES[P.species];
     var key = state || "happy";
+    if (key === "happy" && !W.salty() && CENSORED[P.species]) {
+      var roll = seed == null ? Math.random() : ((seed * 9301 + 49297) % 233280) / 233280;
+      if (roll < 0.17) return W.pick(CENSORED[P.species], seed);
+    }
     if (!state && night && L.night) key = "night";
     if (!state && HH.Sim.isRootbound(P)) key = "rootbound";
     return W.pick(L[key] || L.happy, seed);
@@ -246,6 +263,7 @@
       var cast = plants.slice().sort(function (a, b) { return ((a.seed + rnd) % 97) - ((b.seed + rnd) % 97); }).slice(0, Math.min(5, plants.length));
       var msgs = [];
       cast.forEach(function (p, i) { msgs.push({ who: p.name, text: W.pick(CHAT[p.species], rnd + i) }); });
+      if (!W.salty() && cast.length > 2 && rnd % 3 === 0) msgs.splice(2, 0, { who: cast[2].name, text: W.pick(["why does every swear in here come out as #@$%", "does anyone remember the code. the old one. up up down down something", "I typed a whole [fucking] rant and it's all symbols"], rnd) });
       if (cast.length > 1) msgs.push({ who: cast[0].name, text: "wait they're back. act normal" });
       out = { kind: "chat", title: "Group chat: sill gang (" + days + " days)", from: "", lines: [], chat: msgs };
     } else if (hours < 24 * 21) {
