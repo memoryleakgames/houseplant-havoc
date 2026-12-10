@@ -161,6 +161,64 @@
     ctx.restore();
   }
 
+  // ---------- needs, shown on the sill ----------
+  // A little row of chips above a plant says what it needs, using the same picture as the tool for the job:
+  // a drop (the can), pruners, a trowel. Plus a sun for wrong light, a turn arrow for a lean, a crossed-out drop
+  // for soggy (stop watering). No need to open the plant to know.
+  function needsOf(Pl, now) {
+    if (Pl.boxed) return [];
+    if (Pl.jar) return Pl.rooted >= 1 ? ["trowel"] : [];
+    var out = [], st = Sim.stateOf(Pl, now);
+    if (st === "dry") out.push("water");
+    else if (st === "wet") out.push("soggy");
+    if (Pl.species !== "starter" && !P.lightOK(Pl.species, S.SPOT_LIGHT[Pl.spot])) out.push("light");
+    if (Sim.isRootbound(Pl)) out.push("trowel");
+    if (Sim.canTrim(Pl)) out.push("pruners");
+    if (Pl.species !== "starter" && Math.abs(Pl.lean || 0) > 0.7) out.push("turn");
+    return out.slice(0, 3);
+  }
+  function drawNeeds(cx, y, s, needs, t, seed) {
+    var r = Math.max(13, s * 0.12), gap = r * 2.25, x0 = cx - (needs.length - 1) * gap / 2;
+    var bob = reduceMotion() ? 0 : Math.sin(t * 2.2 + seed) * r * 0.12;
+    needs.forEach(function (k, i) {
+      var x = x0 + i * gap, yy = y - r + bob;
+      ctx.beginPath(); ctx.arc(x + 2, yy + 2, r, 0, 7); R.ink(ctx, INK.blue, 0.35);
+      ctx.beginPath(); ctx.arc(x, yy, r, 0, 7); R.paper(ctx);
+      R.ink(ctx, k === "soggy" || k === "water" ? INK.blue : k === "light" ? INK.yellow : k === "turn" ? INK.green : INK.pink, k === "light" ? 0.35 : 0.14);
+      R.inkStroke(ctx, INK.blue, Math.max(1.6, r * 0.12), 0.9);
+      ctx.save(); ctx.translate(x, yy);
+      needIcon(k, r * 0.66);
+      ctx.restore();
+    });
+    return x0 + (needs.length - 1) * gap + r;
+  }
+  function needIcon(k, a) {
+    var lw = Math.max(1.4, a * 0.2);
+    if (k === "water" || k === "soggy") {
+      ctx.beginPath(); ctx.moveTo(0, -a); ctx.quadraticCurveTo(a * 0.85, a * 0.05, 0, a * 0.75); ctx.quadraticCurveTo(-a * 0.85, a * 0.05, 0, -a); ctx.closePath();
+      R.ink(ctx, INK.blue, 0.85);
+      if (k === "soggy") { ctx.beginPath(); ctx.moveTo(-a * 0.9, -a * 0.9); ctx.lineTo(a * 0.9, a * 0.9); R.inkStroke(ctx, INK.pink, lw * 1.3, 0.95); }
+    } else if (k === "light") {
+      ctx.beginPath(); ctx.arc(0, 0, a * 0.42, 0, 7); R.ink(ctx, INK.yellow, 0.95); R.ink(ctx, INK.pink, 0.35);
+      ctx.beginPath(); for (var i = 0; i < 8; i++) { var an = i / 8 * Math.PI * 2; ctx.moveTo(Math.cos(an) * a * 0.62, Math.sin(an) * a * 0.62); ctx.lineTo(Math.cos(an) * a * 0.95, Math.sin(an) * a * 0.95); }
+      R.inkStroke(ctx, INK.pink, lw, 0.8);
+    } else if (k === "pruners") { // simple scissors: two crossed blades and two ring handles
+      ctx.beginPath(); ctx.moveTo(-a * 0.45, a * 0.25); ctx.lineTo(a * 0.75, -a * 0.8); ctx.moveTo(a * 0.45, a * 0.25); ctx.lineTo(-a * 0.75, -a * 0.8);
+      R.inkStroke(ctx, INK.blue, lw * 1.2, 0.95);
+      ctx.beginPath(); ctx.arc(-a * 0.5, a * 0.55, a * 0.3, 0, 7); ctx.moveTo(a * 0.8, a * 0.55); ctx.arc(a * 0.5, a * 0.55, a * 0.3, 0, 7);
+      R.inkStroke(ctx, INK.pink, lw * 1.1, 0.95);
+    } else if (k === "trowel") { // simple trowel: pointed blade, short handle
+      ctx.rotate(0.6);
+      ctx.beginPath(); ctx.moveTo(-a * 0.42, -a * 0.1); ctx.lineTo(a * 0.42, -a * 0.1); ctx.quadraticCurveTo(a * 0.42, -a * 0.65, 0, -a * 1.0); ctx.quadraticCurveTo(-a * 0.42, -a * 0.65, -a * 0.42, -a * 0.1); ctx.closePath();
+      R.ink(ctx, INK.blue, 0.85);
+      ctx.beginPath(); ctx.rect(-a * 0.14, -a * 0.1, a * 0.28, a * 0.95); R.ink(ctx, INK.yellow, 0.95); R.ink(ctx, INK.pink, 0.5);
+    } else if (k === "turn") {
+      ctx.beginPath(); ctx.arc(0, 0, a * 0.6, -Math.PI * 0.9, Math.PI * 0.45); R.inkStroke(ctx, INK.green, lw * 1.2, 0.95);
+      var ex = Math.cos(Math.PI * 0.45) * a * 0.6, ey = Math.sin(Math.PI * 0.45) * a * 0.6;
+      ctx.beginPath(); ctx.moveTo(ex - a * 0.4, ey + a * 0.05); ctx.lineTo(ex + a * 0.05, ey + a * 0.35); ctx.lineTo(ex + a * 0.1, ey - a * 0.15); ctx.closePath(); R.ink(ctx, INK.green, 0.95);
+    }
+  }
+
   function hasNote(Pl, now) {
     if (Pl.boxed) return true;
     if (Pl.jar) return Pl.rooted >= 1 && Pl.heard !== "rooted";
@@ -271,7 +329,8 @@
       if (heldTool && toolCanUse(heldTool, Pl)) { ctx.beginPath(); ctx.ellipse(x, q.y - 2, s * 0.36, s * 0.07, 0, 0, 7); R.tone(ctx, INK.yellow, 0.95, 4, 1); }
       drawPlantAt(Pl, x, q.y - lift, s, t, now);
       if (mode === "long" && world.daily && world.daily.seen && !world.daily.solved && !Daily.off(world.daily) && !Pl.boxed) moodBadge(x - s * 0.3, q.y - s * 0.05, s, !moodCache[Pl.id], t);
-      if (hasNote(Pl, now)) drawNote(x + s * 0.28, (Pl._top || q.y - s) + s * 0.05, s, t, Pl.seed);
+      var needs = needsOf(Pl, now), nr = needs.length ? drawNeeds(x, (Pl._top || q.y - s) - s * 0.02, s, needs, t, Pl.seed) : null;
+      if (hasNote(Pl, now)) drawNote(nr ? Math.max(x + s * 0.28, nr + s * 0.13) : x + s * 0.28, (Pl._top || q.y - s) + s * 0.05, s, t, Pl.seed);
     });
     if (drag && drag.kind === "plant" && drag.moved) {
       var Pd = plantById(drag.id);
@@ -1307,7 +1366,7 @@
     world.gifts.last = clock();
     save();
     setTimeout(function () {
-      letter("That's the whole job", "<p>Water when they're thirsty. Move them into light they like. Tap anyone to hear how they're doing. Repot them when roots poke out the bottom.</p>" +
+      letter("That's the whole job", "<p>Water when they're thirsty. Move them into light they like. Tap anyone to hear how they're doing. <b>Little pictures above a plant say what it needs</b>: a drop for water, pruners or a trowel for that tool, a sun for better light.</p>" +
         "<p><b>This windowsill runs on the real clock.</b> Real hours, not game hours: roots take about an hour, a new leaf takes a few hours, a new plant turns up about twice a day. So close this and come back later: tonight, tomorrow, next week. <b>Nobody dies here.</b> They just get dramatic about it.</p>" +
         "<p><b>Goals</b>, up top, always says what's next and roughly when.</p>", { label: "Got it" });
     }, 1500);
@@ -1346,6 +1405,7 @@
     setTimeout(function () {
       var f = world.plants.filter(function (p) { return p.species === "fiddle"; })[0];
       letter("Good start", "<p>" + esc(f ? f.name : "The fig") + " is watered. But " + esc(f ? f.name : "the fig") + " is in the dimmest corner of the sill, and fiddle-leaf figs want bright light. <b>Drag " + esc(f ? f.name : "it") + " to the sunny middle</b> (or open it and tap Move).</p>" +
+        "<p><b>Little pictures above a plant say what it needs:</b> a drop means water it, a crossed-out drop means it's soggy (stop), a sun means wrong light, and pruners or a trowel mean grab that tool.</p>" +
         "<p>The pothos cutting in the bottle will have roots by tomorrow. Then you'll pot it.</p><p>That's Sunday. Tap <b>Next day</b>, up top, whenever you're ready. (Tap the day, up top, any time to see today's lesson again.)</p>", { label: "Got it" });
     }, 900);
   }

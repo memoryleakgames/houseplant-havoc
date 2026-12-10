@@ -198,6 +198,18 @@
       }
       R.inkStroke(ctx, INK.yellow, Math.max(1.5, s * 0.014), 0.95);
       R.inkStroke(ctx, INK.pink, Math.max(1, s * 0.006), 0.5);
+      // and over the top: pale roots climbing out of the soil and down over the rim, where you can actually see them
+      ctx.beginPath();
+      [-1, 1].forEach(function (side) {
+        for (var k = 0; k < 2; k++) {
+          var sx = x + side * w * (0.22 + k * 0.12), wig = Math.sin(t * 1.5 + k + side) * s * 0.004;
+          ctx.moveTo(sx, y - h * 0.97);
+          ctx.quadraticCurveTo(x + side * w * (0.5 + k * 0.06), y - h * (1.1 + k * 0.03), x + side * w * (0.55 + k * 0.04) + wig, y - h * (0.72 - k * 0.12));
+        }
+      });
+      ctx.save(); ctx.strokeStyle = INK.paper || "#F7F1E3"; ctx.lineWidth = Math.max(3, s * 0.026); ctx.lineCap = "round"; ctx.stroke(); ctx.restore();
+      R.inkStroke(ctx, INK.yellow, Math.max(1.5, s * 0.014), 0.9);
+      R.inkStroke(ctx, INK.pink, Math.max(1, s * 0.007), 0.45);
     }
     return d;
   }

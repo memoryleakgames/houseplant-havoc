@@ -185,6 +185,12 @@ or pushing). Not yet checked on a real phone. Not on the home page.
     cut-outs; same Edge command).
   - Checked at 700x260: title, settings, menu, every Housewarming letter and the top bar. Manifest, icons and the
     404 page were already in place and current.
+- Dec 10, 2026: **Needs show on the sill** (owner: you can't tell a plant is rootbound without opening it).
+  A row of chips above each plant (`needsOf`/`drawNeeds` in `js/game.js`), drawn as the tool for the job: drop =
+  water, crossed-out drop = soggy (stop), sun = wrong light, pruners = tired leaf, trowel = rootbound or a jar with
+  roots, curved arrow = leaning (turn the pot). Up to three; the sticky note moves aside. Rootbound pots also show
+  pale roots climbing over the rim. Explained in the first Housewarming letter, the long mode's first letter and
+  How to play.
 - Untested by hand: Today's sill on a phone, how hard days feel over a real week.
 
 ## Next / open
