@@ -108,7 +108,9 @@
   function drawBox(x, y, s, t) { // the delivery box (intro)
     var w = s * 0.62, h = s * 0.5, wob = Math.sin(t * 3) * 0.02;
     ctx.save(); ctx.translate(x, y); ctx.rotate(wob);
+    ctx.beginPath(); ctx.rect(-w / 2 - 3, -h - 3, w + 6, h + 6); R.paper(ctx); // paper backing, like the plants' cut-out edge
     ctx.beginPath(); ctx.rect(-w / 2, -h, w, h); R.ink(ctx, INK.yellow, 0.7); R.ink(ctx, INK.pink, 0.3);
+    R.inkStroke(ctx, INK.blue, Math.max(1.5, s * 0.008), 0.7);
     ctx.beginPath(); ctx.rect(-w / 2, -h, w, h * 0.12); R.ink(ctx, INK.pink, 0.3);
     ctx.beginPath(); ctx.rect(-w * 0.08, -h, w * 0.16, h); R.ink(ctx, INK.blue, 0.25);
     ctx.beginPath(); ctx.rect(-w * 0.32, -h * 0.6, w * 0.3, h * 0.22); R.paper(ctx, 0.9);

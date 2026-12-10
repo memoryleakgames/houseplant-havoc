@@ -279,11 +279,15 @@
     var W = L.W, q = S.look.quiet;
     {
       var sy = L.standY, sw = L.u * 3.6;
+      // paper first, so the painting doesn't show through the inks
+      ctx.beginPath(); ctx.rect(W * 0.5 - sw * 0.44, sy, L.u * 0.08, L.H - sy); ctx.rect(W * 0.5 + sw * 0.44 - L.u * 0.08, sy, L.u * 0.08, L.H - sy); R.paper(ctx);
+      R.rect(ctx, W * 0.5 - sw / 2, sy, sw, L.H * 0.018); R.paper(ctx);
       R.rect(ctx, W * 0.5 - sw / 2, sy, sw, L.H * 0.018); R.ink(ctx, INK.yellow, q ? 0.45 : 0.7); R.ink(ctx, INK.pink, q ? 0.2 : 0.35);
       ctx.beginPath();
       ctx.rect(W * 0.5 - sw * 0.44, sy, L.u * 0.08, L.H - sy);
       ctx.rect(W * 0.5 + sw * 0.44 - L.u * 0.08, sy, L.u * 0.08, L.H - sy);
       R.ink(ctx, INK.pink, q ? 0.25 : 0.45); R.ink(ctx, INK.yellow, q ? 0.4 : 0.6);
+      R.rect(ctx, W * 0.5 - sw / 2, sy, sw, L.H * 0.018); R.inkStroke(ctx, INK.blue, 1.5, 0.6);
     }
   }
 
