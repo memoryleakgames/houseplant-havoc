@@ -63,6 +63,7 @@
     if (!can.held) { can.aim = null; can.home = true; can.x = can.tx = L.can.x; can.y = can.ty = L.can.y; can.tilt = can.ttilt = 0; }
   }
   window.addEventListener("resize", resize);
+  S.onArt = resize; // the painted background moves the sill once it loads
 
   function spotXY(spot) { return L.spots[spot]; }
   function plantById(id) { if (!world) return null; for (var i = 0; i < world.plants.length; i++) if (world.plants[i].id === id) return world.plants[i]; return null; }

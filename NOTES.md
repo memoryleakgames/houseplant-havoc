@@ -73,6 +73,20 @@ or pushing). Not yet checked on a real phone. Not on the home page.
   - Tested in the browser at 800x450 and 700x260: trim, split (fern and starter), naming, save and reload, tired leaves
     accruing over 120 hours away. Not tested on a phone.
 
+- Dec 10, 2026: first Gemini background, behind a look switch (`?look=painted`, or `#painted` on the playtest
+  link). Made in the owner's Gemini (Chrome) from the prompt below, with two extra asks: keep it pale like an
+  underprint, and a wider window (two sashes in one frame) with a full-width sill. Gemini kept its inked outlines
+  even when asked for flat riso shapes; we're judging it in-game before pushing for flatter.
+  - `art/bg-day.webp`: the second picture, cropped of its paper border, 1920x1046, about 540 KB. The source
+    download stays out of the repo (Downloads, `Gemini_Generated_Image_zgv9ee...jpeg`).
+  - `ART` in `js/scene.js` holds the painted sill (pots at 0.80 of the height, back edge 0.777, front 0.842) and the
+    window opening. `paintedLayout` covers the screen with the picture, puts its sill where ours would be, and moves
+    the spots, shelf and hook onto it. A paper wash (0.3) pushes it back; dusk and night tint it in code. The
+    floor strip is still drawn over it.
+  - Landscape only: upright phones keep the drawn background (the painting's sill sits too low for the portrait
+    layout with its plant stand). Rotating switches between them.
+  - Tested at 800x450, 700x260 and 1280x720 (day and night) and 390x844 (falls back). Not seen on a phone yet.
+
 ## Next / open
 
 - Owner: play it; paint the Gemini backgrounds (prompt below); then list them in `ART.files` in `js/scene.js` and
