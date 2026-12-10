@@ -55,7 +55,7 @@
   // One lesson a day. {fig} is the fig's name. done() says when it's been done (for a little "nice" toast).
   Week.LESSONS = [
     { tool: "can", head: "Water and light", text: "Water whoever's thirsty with the can, and move plants into light they like." },
-    { tool: "trowel", head: "The trowel", text: "The cutting in the bottle grew roots overnight. <b>Pick up the trowel</b> (next to the can) <b>and tap the bottle</b> to pot it. Tap the trowel again to put it away.",
+    { tool: "trowel", head: "The trowel", text: "The cutting in the bottle grew roots overnight. <b>Pick up the trowel</b> (in the crate by the can) <b>and tap the bottle</b> to pot it. Tap empty space to put it back.",
       done: function (W) { return W.plants.some(function (p) { return p.species === "pothos" && !p.jar && !p.big; }); }, praise: "Potted. That's a real plant now. It knows." },
     { tool: "pruners", head: "The pruners", text: "{fig} has a tired old leaf. <b>Pick up the pruners and tap {fig}</b> to snip it off. Tired leaves come with growing; trimming them gives a little boost.",
       done: function (W, fig) { return fig && !(fig.tired > 0); }, praise: "Snipped. {fig} pretends it didn't notice. It noticed." },

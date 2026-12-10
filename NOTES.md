@@ -191,6 +191,14 @@ or pushing). Not yet checked on a real phone. Not on the home page.
   roots, curved arrow = leaning (turn the pot). Up to three; the sticky note moves aside. Rootbound pots also show
   pale roots climbing over the rim. Explained in the first Housewarming letter, the long mode's first letter and
   How to play.
+- Dec 10, 2026: **One way per job** (owner: tools didn't feel unified; some jobs had two ways, some one; tapping
+  empty space should put a tool down).
+  - Tools do care: can = water, pruners = trim or take a cutting, trowel = repot or pot up a cutting. The plant's
+    card does the plant itself: turn, move, split, pot color, moisture meter, give away.
+  - The card no longer does tool jobs; its care buttons ("Trim: grab the pruners") pick up that tool already
+    aimed at the plant, so keyboard and controller players and the curious find the tools.
+  - Tapping empty space puts down whatever you're holding, can included. The pruners and trowel stand in a
+    small wooden crate next to the can.
 - Untested by hand: Today's sill on a phone, how hard days feel over a real week.
 
 ## Next / open
