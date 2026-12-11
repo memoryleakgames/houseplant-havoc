@@ -23,6 +23,7 @@ then open http://localhost:8000/. Opening `index.html` from disk also works.
 - `js/words.js`: everything the plants say. `js/sound.js`: synth sounds. `js/game.js`: input, UI, saving.
 - `test/gallery.html`: every plant at every stage and mood. `test/storage.html`: the iPhone storage checks.
 - `test/logic-check.js`: a headless check of the simulation, puzzles and dialogue: `node test/logic-check.js .`
+- `test/save-check.js`: checks that a broken save never costs the backup: `node test/save-check.js`
 - `tools/icon.html`, `tools/icons.py`, `tools/social.html`: sources for the icons and the link-preview card.
 - Painted backgrounds from Gemini go in `art/` and get listed in `ART.files` in `js/scene.js`.
 

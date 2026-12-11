@@ -12,7 +12,11 @@
   var cv = $("c"), ctx = cv.getContext("2d");
   var dpr = 1, L = null;
 
-  var store = ML.save.create({ game: "hh", version: 1, build: BUILD, migrations: {}, skip: ["_box", "_top", "state", "hanging", "rootbound"] });
+  var store = ML.save.create({ game: "hh", version: 1, build: BUILD, migrations: {}, skip: ["_box", "_top", "state", "hanging", "rootbound"],
+    check: function (d) {
+      return Array.isArray(d.plants) && d.plants.every(function (p) { return p && Object.prototype.hasOwnProperty.call(P.SPECIES, p.species); }) &&
+        Array.isArray(d.seen) && ["unlocked", "gifts", "records", "flags"].every(function (k) { return d[k] && typeof d[k] === "object"; });
+    } });
   var world = null;
   var started = false;
   var selected = null;     // plant id with keyboard focus or open panel
@@ -2219,12 +2223,12 @@
       $("go").textContent = "Back to my windowsill · real time";
       var n = world.plants.length;
       $("tnote").textContent = n + (n === 1 ? " plant is" : " plants are") + " waiting. Nobody's mad. (Somebody's a little mad.)";
+      if (r.status === "recovered") $("tnote").textContent = "Your last save wouldn't open, so this picks up from the one just before it. Nobody lost a leaf.";
     } else if (r.status === "newer") {
       $("tnote").textContent = "Your plants were saved by a newer version of the game. Reload the page to see them.";
       $("go").disabled = true;
     } else if (r.status === "corrupt") {
-      $("tnote").textContent = "Something went wrong reading your saved plants. They're kept safe as a backup: open “Have a care card?” and we'll help.";
-      store.backupCode().then(function (c) { if (c) { $("cpaste").value = c; } });
+      $("tnote").textContent = "Your saved plants wouldn't open, and neither did the backup. If you have a care card, it'll bring them back: tap “Have a care card?”";
     } else if (r.status === "nostore") {
       $("tnote").textContent = "This browser won't keep your plants after you close it (a private window, maybe). A care card can bring them back.";
     } else if (standalone) {

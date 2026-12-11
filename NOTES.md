@@ -240,6 +240,10 @@ or pushing). Not yet checked on a real phone. Not on the home page.
 - Dec 10, 2026: **Typing dots in speech bubbles** (owner: bubbles vanished before you could read them).
   A bubble first shows three bobbing dots for 1.1-1.8 s, like a messaging app (they only pulse with reduced
   motion), then the line, which now stays twice as long as before: 5.2 s plus 90 ms a character, up to 14 s.
+- Dec 11, 2026: **Save fix** (found while building Millennial Trail): when a save couldn't be read, `load()` (and the
+  next `write()`) copied it over the good backup. Now it goes to `ml.hh.save.broken`, `.bak` is left alone, and the
+  game picks up from `.bak` (status `"recovered"`). `check` in game.js turns away saves with pieces missing. Save
+  helper is now version 2, master copy updated. Tests: `node test/save-check.js`.
 - Untested by hand: Today's sill on a phone, how hard days feel over a real week.
 
 ## Next / open
