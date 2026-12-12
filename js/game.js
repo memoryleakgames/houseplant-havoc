@@ -565,6 +565,8 @@
     pollCodePad();
     syncMenuRoot();
     if (world && started) pollInput();
+    else if (input.pressed("help") && menuRootEl && menuRootEl.id === "title") openHelp();   // help and mute work on the title too
+    else if (input.pressed("mute")) toggleSound();
     if (world && started) updateBubbles(clock());
     if (world && started) {
       var dt = lastTick ? (now - lastTick) / HOUR : 0;
@@ -1098,11 +1100,12 @@
     });
     return best;
   }
+  function toggleSound() { var on = !ML.input.settings.get().sound; ML.input.settings.set({ sound: on }); toast("Sound " + (on ? "on" : "off") + ".", 1500); }
   var padPour = null, tvHinted = false;
   function pollInput() {
     if (!tvHinted && ML.input.tvHint && ML.input.tvHint()) { tvHinted = true; toast("Playing on a TV? Settings has a TV text size.", 6000); }
-    if (input.pressed("help") && !menuRootEl) { openHelp(); return; }
-    if (input.pressed("mute")) { var on = !ML.input.settings.get().sound; ML.input.settings.set({ sound: on }); toast("Sound " + (on ? "on" : "off") + ".", 1500); }
+    if (input.pressed("help") && (!menuRootEl || menuRootEl.id === "title" || menuRootEl.id === "menu")) { openHelp(); return; }
+    if (input.pressed("mute")) toggleSound();
     if (menuRootEl) return; // open menus and panels handle their own keys
     var dirs = [["left", -1, 0], ["right", 1, 0], ["up", 0, -1], ["down", 0, 1]], dir = null;
     dirs.forEach(function (d) { if (input.pressed(d[0])) dir = d; });
@@ -1775,6 +1778,18 @@
   $("tsettings").addEventListener("click", openSettings);
   $("sclose").addEventListener("click", function () { $("settings").hidden = true; });
   ML.input.settings.onChange(function () { resize(); S.dirty = true; });
+  // Full screen, where the browser has it (iPhones don't)
+  (function () {
+    var b = $("sfull"), root = document.documentElement;
+    if (!root.requestFullscreen || !document.fullscreenEnabled) return;
+    b.hidden = false;
+    b.addEventListener("click", function () {
+      var p = document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen();
+      // some browsers want a key or click, not a controller button, to go full screen
+      if (p && p.catch) p.catch(function () { toast("Press F11 for full screen.", 4000); });
+    });
+    document.addEventListener("fullscreenchange", function () { b.textContent = document.fullscreenElement ? "Leave full screen" : "Full screen"; });
+  })();
   $("mquit").addEventListener("click", function () {
     save(); closeAll();
     if (mode === "week") leaveWeek();

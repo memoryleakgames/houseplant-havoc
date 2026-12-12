@@ -1,5 +1,7 @@
-/* MemoryLeak Games input helper, version 2 (Dec 10, 2026).
+/* MemoryLeak Games input helper, version 3 (Dec 10, 2026).
  * v2: a key pressed and released between two update() calls still counts as pressed for one frame.
+ * v3: p can also be a source ("kb", "pad:0"), to read one device whatever slot it is in;
+ *     menu focus prefers the button that lines up with the current one (wide buttons were skipped).
  * Master copy: site/brand/input.js. Each game keeps its own copy and loads it locally;
  * never load this from /brand/ at run time. Classic script, no dependencies.
  * Test page: https://memoryleakgames.com/brand/controllers.html
@@ -18,7 +20,7 @@
  * Each game frame:   input.update()  then
  *   input.down("fire", p)     held now          input.pressed("fire", p)   went down this frame
  *   input.released("fire", p) went up           input.move(p) / input.aim(p)  -> {x, y}, -1..1
- *   (p = player slot; leave it out to accept any device)
+ *   (p = player slot, or a source such as "pad:0"; leave it out to accept any device)
  * Menus:   input.menu(el) while a menu is open, input.menu(null) during play. The D-pad, stick and arrow
  *          keys move focus between buttons; the confirm button presses it; Back presses [data-ml-back].
  * Players: input.join(slot, cb) waits for a confirm press from a free device; input.assign(slot, source);
@@ -41,7 +43,7 @@
   "use strict";
   var ML = (window.ML = window.ML || {});
   if (ML.input) return;
-  var VERSION = 2;
+  var VERSION = 3;
 
   function store(key, val) {
     try {
@@ -264,6 +266,7 @@
       return snap;
     }
     function srcsFor(p) {
+      if (typeof p === "string") return [p]; // one device
       if (p === undefined || players === 1) return null; // any device
       return slots[p] ? [slots[p]] : [];
     }
@@ -309,6 +312,11 @@
       if (len > 1) { x /= len; y /= len; }
       return { x: x, y: y };
     }
+    function srcOf(p) { // the device behind p, for labels and rumble
+      if (typeof p === "string") return p;
+      if (p === undefined || players === 1) return lastPad >= 0 ? "pad:" + lastPad : null;
+      return slots[p] || null;
+    }
     function keysFor(act) {
       var a = actions[act];
       if (!a) return false;
@@ -331,6 +339,11 @@
       el.focus({ preventScroll: true });
       if (el.scrollIntoView) el.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
+    function box(el) { // a radio or checkbox is measured by its label, which is what players see
+      var lab = /^(radio|checkbox)$/.test(el.type) && el.closest("label");
+      return (lab || el).getBoundingClientRect();
+    }
+    function gap(a0, a1, b0, b1) { return Math.max(0, Math.max(a0, b0) - Math.min(a1, b1)); }
     function moveFocus(dx, dy) {
       var list = candidates();
       if (!list.length) return;
@@ -345,17 +358,19 @@
         cur.dispatchEvent(new Event("change", { bubbles: true }));
         return;
       }
-      var r = cur.getBoundingClientRect();
+      var r = box(cur);
       var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
       var best = null, bestScore = Infinity;
       list.forEach(function (el) {
         if (el === cur) return;
-        var q = el.getBoundingClientRect();
+        var q = box(el);
         var ex = q.left + q.width / 2, ey = q.top + q.height / 2;
         var along = dx ? (ex - cx) * dx : (ey - cy) * dy;
         if (along <= 4) return;
-        var across = dx ? Math.abs(ey - cy) : Math.abs(ex - cx);
-        var score = along + across * 2;
+        // Prefer buttons that line up with this one (overlap across the move), then the nearest.
+        var over = dx ? gap(r.top, r.bottom, q.top, q.bottom) : gap(r.left, r.right, q.left, q.right);
+        var off = dx ? Math.abs(ey - cy) : Math.abs(ex - cx);
+        var score = along + over * 3 + off * 0.2;
         if (score < bestScore) { bestScore = score; best = el; }
       });
       if (best) focusEl(best);
@@ -482,10 +497,11 @@
       source: function (slot) { return slots[slot] || null; },
       sources: sources,
       family: function (p) {
-        var src = p === undefined || players === 1 ? (lastPad >= 0 ? "pad:" + lastPad : null) : slots[p];
+        var src = srcOf(p);
         return src && src !== "kb" ? family(padBy(+src.slice(4))) : "generic";
       },
       device: function (p) {
+        if (typeof p === "string") return p === "kb" ? "keyboard" : "pad";
         if (p === undefined || players === 1) return lastKind;
         var src = slots[p];
         return !src ? lastKind : src === "kb" ? "keyboard" : "pad";
@@ -529,7 +545,7 @@
       },
       rumble: function (p, ms, strength) {
         if (!current.rumble) return;
-        var src = p === undefined || players === 1 ? (lastPad >= 0 ? "pad:" + lastPad : null) : slots[p];
+        var src = srcOf(p);
         var pad = src && src !== "kb" ? padBy(+src.slice(4)) : null;
         var act = pad && pad.vibrationActuator;
         if (!act || !act.playEffect) return;

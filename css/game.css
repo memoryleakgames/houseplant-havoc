@@ -167,7 +167,8 @@ input, textarea { -webkit-touch-callout: default; -webkit-user-select: text; use
 }
 /* upright phones: start wide sheets below the arcade link and the top buttons */
 @media (max-width: 599px) {
-  .sheet.wide { top: calc(64px + env(safe-area-inset-top)); max-height: calc(100dvh - 76px - env(safe-area-inset-top)); }
+  .sheet.wide, #help.wide, #settings.wide, #card.wide { top: calc(64px + env(safe-area-inset-top)); max-height: calc(100dvh - 76px - env(safe-area-inset-top)); }
+  .screen h1 { font-size: min(2.2em, 11vw); }
 }
 /* Housewarming */
 .daychip { align-self: center; background: #fff; border: 3px solid #000; padding: 4px 10px; font-weight: 700; font-size: .85em; white-space: nowrap; }
